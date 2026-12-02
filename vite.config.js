@@ -30,6 +30,7 @@ export default defineConfig({
         license: resolve(__dirname, 'license.html'),
         settings: resolve(__dirname, 'settings.html'),
         tamu: resolve(__dirname, 'tamu.html'),
+        'demo-admin': resolve(__dirname, 'demo-admin.html'),
       },
     },
   },

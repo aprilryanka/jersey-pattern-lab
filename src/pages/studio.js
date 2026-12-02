@@ -3,7 +3,7 @@ import '../styles/studio.css';
 import '../styles/arc.css';
 import { initArc } from '../studio/arc-ui.js';
 import { sb, isPro, isAdmin } from '../lib/supabase.js';
-import { GUEST, guestValid, guestLogout } from '../lib/guest.js';
+import { GUEST, guestValid, guestLogout, demoSubs, demoSubmit } from '../lib/guest.js';
 import { mountNav } from '../lib/nav.js';
 import { t, panelLabel, locale } from '../lib/i18n.js';
 import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, waLink } from '../lib/ui.js';
@@ -512,7 +512,7 @@ function openVector() {
     }, 40);
   };
   dl.onclick = () => { if (!pro || !result?.svg) return; download(new Blob([result.svg], { type: 'image/svg+xml' }), `jpl-pattern-vector-${vecKind}.svg`); toast('SVG diunduh'); };
-  cp.onclick = async () => { if (!pro || !result?.svg) return; if (DEMO) return demoGate(); if (GUEST) return openGuestSubmit(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
+  cp.onclick = async () => { if (!pro || !result?.svg) return; if (GUEST) return openGuestSubmit(); if (DEMO) return demoGate(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
   return m;
 }
 $('#btnVector').onclick = openVector;
@@ -607,8 +607,13 @@ function openGuestSubmit() {
       flushTexture();
       const thumb = await blobToDataUrl(await snapshotBlob(480));
       const reference = ref.files[0] ? (await shrinkImage(ref.files[0], 1400, 'image/jpeg', .85)).dataUrl : '';
-      const { data, error } = await sb.rpc('guest_submit', { p_token: GUEST.token, p_note: note.value, p_seed: seedInfo(), p_config: serialize(), p_thumb: thumb, p_reference: reference });
-      if (error) throw new Error(error.message);
+      let data;
+      if (GUEST.demo) data = demoSubmit({ note: note.value, seed: seedInfo(), thumb, config: serialize() });
+      else {
+        const r = await sb.rpc('guest_submit', { p_token: GUEST.token, p_note: note.value, p_seed: seedInfo(), p_config: serialize(), p_thumb: thumb, p_reference: reference });
+        if (r.error) throw new Error(r.error.message);
+        data = r.data;
+      }
       m.close(); showGuestCode(data);
     } catch (e) { toast(e.message || 'Gagal mengirim'); go.disabled = false; go.textContent = 'Kirim ke tim'; }
   };
@@ -790,6 +795,9 @@ initArc();
   if (gid && me && isAdmin(me)) {
     const { data: sub } = await sb.from('guest_submissions').select('label,code,config').eq('id', gid).maybeSingle();
     if (sub) { $('#projName').value = `${sub.code} · ${sub.label}`; await deserialize(sub.config.pattern_config, sub.config.editor_state); restored = true; $('#saveState').textContent = 'Kiriman klien'; }
+  } else if (DEMO && new URLSearchParams(location.search).get('dg')) { // demo admin: membuka kiriman contoh
+    const sub = demoSubs().find(r => r.code === new URLSearchParams(location.search).get('dg'));
+    if (sub && sub.config) { await deserialize(sub.config.pattern_config, sub.config.editor_state); restored = true; $('#saveState').textContent = 'Kiriman klien'; }
   } else if (pid && me && !DEMO) await openProject(pid);
   else {
     try {

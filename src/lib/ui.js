@@ -50,8 +50,8 @@ export function modal(title, body, { wide = false, onClose } = {}) {
 
 /** Unduh blob sebagai file. */
 export async function download(blob, name) {
-  if (DEMO) return demoGate();
   if (GUEST) return document.dispatchEvent(new CustomEvent('jpl:guest-export')); // tamu tidak bisa mengunduh: diarahkan ke Kirim ke tim
+  if (DEMO) return demoGate();
   const u = URL.createObjectURL(blob);
   const a = E('a', { href: u, download: name });
   document.body.append(a); a.click(); a.remove();
