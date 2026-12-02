@@ -424,7 +424,7 @@ async function settings() {
 function brandCard(B) {
   let logo = /^data:image\//.test(B.logo || '') ? B.logo : '';
   const name = E('input', { className: 'in', value: B.name || '', placeholder: 'Nama brand klien, mis. MJ Jersey' });
-  const color = E('input', { type: 'color', value: B.color || '#0a7b75', 'aria-label': 'Warna brand' });
+  const color = E('input', { type: 'color', value: B.color || '#0a7b75', 'aria-label': 'Warna brand', style: { height: '42px', padding: '3px', cursor: 'pointer' } });
   const market = E('select', { className: 'in' }, E('option', { value: 'id', text: 'Indonesia (Rupiah, bahasa Indonesia)', selected: B.market === 'id' }), E('option', { value: 'global', text: 'Luar negeri (USD, bahasa Inggris)', selected: B.market !== 'id' }));
   const showName = E('input', { type: 'checkbox', checked: B.showName !== false });
   const file = E('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'aria-label': 'Logo klien' });

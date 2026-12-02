@@ -27,12 +27,13 @@ if (DEMO && typeof document !== 'undefined') document.documentElement.classList.
 // Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'global' dalam USD (Gumroad).
 export const PRICING = {
   id: {
+    addon: 'Tambahan opsional: request model 3D baru Rp500.000 per model.',
     plans: [
       { name: 'Source Code', price: 'Rp3.000.000', note: 'Sekali bayar', items: [
         'Source code lengkap aplikasi web', 'Tutorial pemasangan tertulis, Anda pasang sendiri', 'Rebrand bebas: logo, warna, domain',
         'Hanya untuk dipakai tim Anda sendiri', 'Tidak boleh dijual atau dibagikan ulang', 'Tidak boleh dijadikan layanan berlangganan'] },
-      { name: 'Source Code + Pemasangan', price: 'Rp4.000.000', note: 'Rp3 jt + Rp1 jt pemasangan', items: [
-        'Semua isi paket Source Code', 'Pemasangan dan maintenance Rp1.000.000 (opsional): kami bantu pasang Supabase, Vercel, dan domain', 'Bantuan teknis setelah pemasangan',
+      { name: 'Source Code + Pemasangan', price: 'Rp4.000.000', note: 'Rp3 jt + Rp1 jt', items: [
+        'Semua isi paket Source Code', 'Pemasangan dan maintenance Rp1.000.000 (sekali bayar, opsional): kami bantu pasang Supabase, Vercel, dan domain', 'Bantuan teknis setelah pemasangan',
         'Aturan pemakaian sama: untuk tim sendiri, tanpa jual ulang, tanpa berlangganan'] },
     ],
   },
