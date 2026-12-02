@@ -19,6 +19,32 @@ const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
 const lerpc = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
 const TAU = Math.PI * 2;
 
+
+// sisik ular: sisik oval saling menimpa (baris atas menutupi baris bawah), tiap sisik punya sorotan, rusuk tengah, dan pinggir gelap
+function snakePx(x, y, N, seed, sc, c1, c2, c3) {
+  const nx = Math.max(8, Math.round(22 / sc)), S = N / nx;
+  let ny = Math.round(N / (S * .72)); ny += ny & 1; const rh = N / ny, hh = rh * 1.05;
+  const j = Math.floor(y / rh);
+  for (const r of [j - 1, j, j + 1]) {
+    const off = (r & 1) ? S / 2 : 0, cy = (r + .5) * rh - .2 * rh, dy = (y - cy) / hh;
+    if (dy < -1 || dy > 1) continue;
+    const i = Math.floor((x - off) / S), rr = ((r % ny) + ny) % ny;
+    for (const ii of [i, i + 1]) {
+      const cx = (ii + .5) * S + off; let dx = (x - cx); dx -= Math.round(dx / N) * N; dx /= S * .5;
+      const e = Math.pow(Math.abs(dx), 2.2) + Math.pow(Math.abs(dy), 2.2);
+      if (e >= 1) continue;
+      const ic = ((ii % nx) + nx) % nx, uu = (((ic + .5) * S + off) % N) / N, vv = ((r + .5) * rh) / N;
+      const fu = Math.abs((uu * 2) % 1 - .5) * 2, fv = Math.abs((((vv % 1) + 1) % 1 * 3) % 1 - .5) * 2;
+      const dd = fu + fv + (fbm(uu * 8, ((vv % 1) + 1) % 1 * 8, 8, 8, 3, seed) - .5) * .7 + (H(ic, rr, seed, 5) - .5) * .18;
+      const base = dd < .34 ? c1 : dd < .72 ? c2 : dd < .92 ? c3 : lerpc(c1, c2, H(ic, rr, seed, 8) * .5);
+      const rim = sm(.5, 1, e), keel = Math.exp(-dx * dx * 22) * .1, hi = .16 * (1 - sm(-.7, .6, dy)) * (1 - rim);
+      const k = (.72 + .36 * H(ic, rr, seed, 9)) * (1 - .55 * rim * rim + keel + hi);
+      return [base[0] * k, base[1] * k, base[2] * k];
+    }
+  }
+  return [c2[0] * .35, c2[1] * .35, c2[2] * .35];
+}
+
 /** Render tile N x N ke canvas `cv` (konteks 2D). */
 export function renderFaunaTile(ctx, N, st) {
   const [c1, c2, c3] = st.colors.map(hx), seed = st.seed | 0, sc = st.scale || 1;
@@ -28,10 +54,14 @@ export function renderFaunaTile(ctx, N, st) {
     const u = x / N, v = y / N; let col;
     switch (st.style) {
       case 'fx_zebra': {
-        const w1 = fbm(u * 2, v * 2, 2, 2, 4, seed) - .5, w2 = fbm(u * 4, v * 4, 4, 4, 4, seed + 9) - .5;
-        const w3 = fbm(u * 3, v * 3, 3, 3, 4, seed + 21) - .5;
-        const val = .75 * Math.sin(TAU * (7 * (u + 2 * v) + 3.6 * w1)) + .55 * Math.sin(TAU * (12 * (u + 2 * v) + 4.4 * w3)) + 2.6 * w2 + .12;
-        col = lerpc(c1, c2, sm(-.14, .14, val)); break;
+        // garis tegas searah badan: fase periodik + lengkung halus; komponen setengah-frekuensi bikin garis menyempit, menyatu, dan bercabang
+        const w1 = fbm(u * 2, v * 2, 2, 2, 3, seed) - .5, w2 = fbm(u * 3, v * 3, 3, 3, 3, seed + 9) - .5, g = fbm(u * 6, v * 6, 6, 6, 3, seed + 21) - .5;
+        const p = 8 * (u + 2 * v) + 2.4 * w1;
+        const val = Math.sin(TAU * p) + .8 * Math.sin(TAU * (p / 2 + 1.2 * w2 + .5 * g)) + 1.2 * w2 + .1;
+        const e = .085, t = sm(-e, e, val);
+        const sh = .5 + 1.4 * g, grain = (H(x, y, seed, 31) - .5) * .05;
+        const lt = lerpc(c1, c3, .16 * sm(0, 1, sh));
+        col = lerpc(lt, c2, t).map(z => z * (1 + grain)); break;
       }
       case 'fx_flow': {
         // pusaran: koordinat diputar di sekitar dua pusat (periodik), lalu garis + bercak noise
@@ -62,17 +92,7 @@ export function renderFaunaTile(ctx, N, st) {
         if (Math.abs(val - .02) < .16 && sp > .9) m = Math.max(m, 1);
         col = lerpc(lerpc(c2, c3, m), c1, t); break;
       }
-      case 'fx_snake': {
-        const S = 6.5 * sc * (N / 330), rh = S * .78, j = Math.floor(y / rh), xo = x - ((j & 1) ? S / 2 : 0), i = Math.floor(xo / S);
-        const cx = (i + .5) * S + ((j & 1) ? S / 2 : 0), cy = (j + .5) * rh, dx = (xo - (i + .5) * S) / (S * .47), dy = (y - cy) / (rh * .56);
-        const inside = Math.pow(Math.abs(dx), 2.8) + Math.pow(Math.abs(dy), 2.8) < 1;
-        const uu = cx / N, vv = cy / N, fu = Math.abs((uu * 2) % 1 - .5) * 2, fv = Math.abs((vv * 3) % 1 - .5) * 2;
-        const dd = fu + fv + (fbm(uu * 10, vv * 10, 10, 10, 4, seed) - .5) * .85 + (H(i, j, seed, 5) - .5) * .22;
-        let tone = Math.abs(dd - 1) < .16 ? 2 : (dd < .62 ? 0 : dd < 1 ? (H(i, j, seed, 8) < .35 ? 0 : 1) : (H(i, j, seed, 8) < .12 ? 2 : 1));
-        if (Math.abs(((uu * 2) % 1) - .5) < .03 && Math.abs(dd - 1) > .2) tone = 2;
-        const base = tone === 2 ? c3 : tone === 1 ? c2 : c1, shade = .92 + H(i, j, seed, 9) * .16;
-        col = inside ? [base[0] * shade, base[1] * shade, base[2] * shade] : lerpc(c1, [255, 255, 255], .35); break;
-      }
+      case 'fx_snake': col = snakePx(x, y, N, seed, sc, c1, c2, c3); break;
     }
     const k = (y * N + x) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
   }
