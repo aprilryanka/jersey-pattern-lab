@@ -83,7 +83,7 @@ export async function mountNav(current, { tag } = {}) {
 
 /** Navbar situs demo: tanpa login, langganan, dan pilihan bahasa. */
 function mountDemoNav(current, tag) {
-  const links = [['home', '/', dt('Home', 'Beranda')], ['studio', '/studio', dt('Live demo', 'Demo langsung')], ['license', '/license', dt('License', 'Lisensi')]];
+  const links = [['home', '/', dt('Home', 'Beranda')], ['studio', '/studio', dt('Live demo', 'Demo langsung')], ['admin', '/demo-admin', 'Admin'], ['license', '/license', dt('License', 'Lisensi')]];
   const nav = E('nav', { 'aria-label': 'Main navigation' },
     links.map(([id, href, label]) => E('a', { href, text: label, 'aria-current': id === current ? 'page' : null })));
   const act = E('div', { className: 'act' }, themeButton(),

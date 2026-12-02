@@ -61,7 +61,7 @@ function edit(row) {
   save.onclick = async () => {
     const s = slug.value.trim().toLowerCase();
     if (isNew && !/^[a-z0-9-]{2,40}$/.test(s)) return toast('Slug 2-40 karakter: huruf kecil, angka, tanda minus');
-    if (isNew && ['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'tamu', 'index'].includes(s)) return toast('Slug itu dipakai halaman lain');
+    if (isNew && ['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'tamu', 'demo-admin', 'index'].includes(s)) return toast('Slug itu dipakai halaman lain');
     save.disabled = true;
     const value = { name: name.value.trim().slice(0, 60), logo, color: color.value, market: market.value, showName: showName.checked, wa: wa.value.replace(/\D/g, '').slice(0, 15) };
     const { error } = await sb.rpc('demo_brand_save', { p_key: pass, p_slug: isNew ? s : row.slug, p_value: value });
