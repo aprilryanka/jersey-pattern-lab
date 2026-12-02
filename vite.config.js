@@ -29,6 +29,7 @@ export default defineConfig({
         akun: resolve(__dirname, 'akun.html'),
         license: resolve(__dirname, 'license.html'),
         settings: resolve(__dirname, 'settings.html'),
+        tamu: resolve(__dirname, 'tamu.html'),
       },
     },
   },

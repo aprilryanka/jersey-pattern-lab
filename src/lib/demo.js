@@ -9,7 +9,7 @@
 import { sb } from './supabase.js';
 
 const KEY = 'jpl-demo', SLUG_KEY = 'jpl-demo-slug';
-const RESERVED = new Set(['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'index']);
+const RESERVED = new Set(['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'tamu', 'index']);
 /** Slug klien dari URL: /ozverlig membuka demo klien "ozverlig". Halaman bawaan tidak dihitung. */
 function pathSlug() {
   const m = /^\/([a-z0-9-]{2,40})\/?$/i.exec(location.pathname);

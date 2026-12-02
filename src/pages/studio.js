@@ -2,7 +2,8 @@ import '../styles/base.css';
 import '../styles/studio.css';
 import '../styles/arc.css';
 import { initArc } from '../studio/arc-ui.js';
-import { sb, isPro } from '../lib/supabase.js';
+import { sb, isPro, isAdmin } from '../lib/supabase.js';
+import { GUEST, guestValid, guestLogout } from '../lib/guest.js';
 import { mountNav } from '../lib/nav.js';
 import { t, panelLabel, locale } from '../lib/i18n.js';
 import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, waLink } from '../lib/ui.js';
@@ -18,7 +19,7 @@ import { startTour, tourSeen } from '../studio/tour.js';
 import { VEC_DEFAULT, VEC_SLIDERS, vecSource, vectorize } from '../studio/vectorize.js';
 import DEFAULT_PANELS from '../studio/default-panels.json';
 
-const DRAFT_KEY = DEMO && BRAND.slug ? 'jpl_draft_' + BRAND.slug : 'jpl_draft'; // tiap klien demo punya draft sendiri
+const DRAFT_KEY = GUEST ? 'jpl_draft_guest' : DEMO && BRAND.slug ? 'jpl_draft_' + BRAND.slug : 'jpl_draft'; // tiap klien demo punya draft sendiri
 const fmt = (n, d = 1) => (+n).toFixed(d).replace('.', ',');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PHONE = matchMedia('(max-width: 760px)').matches;
@@ -511,7 +512,7 @@ function openVector() {
     }, 40);
   };
   dl.onclick = () => { if (!pro || !result?.svg) return; download(new Blob([result.svg], { type: 'image/svg+xml' }), `jpl-pattern-vector-${vecKind}.svg`); toast('SVG diunduh'); };
-  cp.onclick = async () => { if (!pro || !result?.svg) return; if (DEMO) return demoGate(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
+  cp.onclick = async () => { if (!pro || !result?.svg) return; if (DEMO) return demoGate(); if (GUEST) return openGuestSubmit(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
   return m;
 }
 $('#btnVector').onclick = openVector;
@@ -588,6 +589,38 @@ if ($('#projName').value === 'Desain tanpa judul') $('#projName').value = t('Des
   if (cta && DEMO && !BRAND.slug) { cta.href = '/license#pricing'; cta.removeAttribute('target'); cta.textContent = dt('Get this studio for your brand', 'Pakai studio ini untuk brand Anda'); cta.dataset.noI18n = ''; const lb = document.querySelector('.studio-cta-label'); if (lb) { lb.textContent = dt('Want this on your own website?', 'Mau studio ini di website Anda sendiri?'); lb.dataset.noI18n = ''; } }
   else if (cta && BRAND.slug) { cta.removeAttribute('target'); cta.href = '#'; cta.onclick = e => { e.preventDefault(); orderModal(); }; }
   else if (cta) cta.href = waLink('Halo, saya mau cetak jersey fisik dari Jersey Pattern Lab'); }
+
+/* ---------------- tamu vendor: Kirim ke tim ---------------- */
+const seedInfo = () => { const sd = S.mode === 'advanced' && adv ? adv.getState().seed : S.basic.seed; return sd == null ? '' : String(sd); };
+const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+function openGuestSubmit() {
+  const note = E('textarea', { className: 'in', rows: 3, maxLength: 1000, placeholder: 'Nama tim, ukuran, jumlah, warna yang diinginkan…', 'aria-label': 'Catatan' });
+  const ref = E('input', { type: 'file', accept: 'image/*', 'aria-label': 'Gambar referensi' });
+  const go = E('button', { className: 'btn primary lg', type: 'button', text: 'Kirim ke tim' });
+  const m = modal('Kirim ke tim', E('div', { className: 'gate' },
+    E('p', { text: 'Kalau desain sudah sesuai, kirim ke tim. Anda mendapat kode desain; tim membuka desain persis seperti ini dan menyiapkan file produksinya.' }),
+    E('label', { className: 'field' }, 'Catatan (opsional)', note),
+    E('label', { className: 'field' }, 'Gambar referensi, mis. hasil jersey AI (opsional)', ref), go));
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Mengirim…';
+    try {
+      flushTexture();
+      const thumb = await blobToDataUrl(await snapshotBlob(480));
+      const reference = ref.files[0] ? (await shrinkImage(ref.files[0], 1400, 'image/jpeg', .85)).dataUrl : '';
+      const { data, error } = await sb.rpc('guest_submit', { p_token: GUEST.token, p_note: note.value, p_seed: seedInfo(), p_config: serialize(), p_thumb: thumb, p_reference: reference });
+      if (error) throw new Error(error.message);
+      m.close(); showGuestCode(data);
+    } catch (e) { toast(e.message || 'Gagal mengirim'); go.disabled = false; go.textContent = 'Kirim ke tim'; }
+  };
+}
+function showGuestCode(code) {
+  const seed = seedInfo();
+  modal('Desain terkirim', E('div', { className: 'gate' },
+    E('p', { text: 'Sampaikan kode ini ke tim. Mereka bisa membuka desain Anda persis seperti ini.' }),
+    E('div', { className: 'code', text: code }), seed ? E('p', { text: 'Nomor seed: ' + seed }) : null,
+    E('button', { className: 'btn primary', type: 'button', text: 'Salin kode', on: { click: () => navigator.clipboard?.writeText(code).then(() => toast('Kode tersalin'), () => toast('Salin manual: ' + code)) } })));
+}
+document.addEventListener('jpl:guest-export', openGuestSubmit);
 
 /** Demo klien: tombol cetak jersey fisik meminta nomor WhatsApp admin, lalu membuka chat berisi pesanan. */
 function orderModal() {
@@ -667,6 +700,7 @@ function uploadUpsell() {
     E('p', { className: 'hint', text: 'Desainmu tetap tersimpan di browser ini.' })));
 }
 $('#btnExport').onclick = () => {
+  if (GUEST) return openGuestSubmit();
   if (!pro) { scheduleDraft(); exportUpsell(); return; }
   const pSize = E('select', { className: 'in' }, [1024, 2048, 3000].map(v => E('option', { value: v, text: v + ' px', selected: v === 3000 })));
   const pFmt = E('select', { className: 'in' }, E('option', { value: 'png', text: 'PNG' }), E('option', { value: 'jpg', text: 'JPG' }));
@@ -716,7 +750,7 @@ $('#btnExport').onclick = () => {
 /* ---------------- proteksi gambar untuk akun gratis ---------------- */
 // Akun gratis tidak bisa klik kanan / tekan lama untuk menyimpan gambar desain.
 function protectImages() {
-  if (pro) return;
+  if (pro && !GUEST) return;
   document.body.classList.add('protect');
   const block = e => { if (e.target.closest('canvas, .styles, .adv, .layers img')) e.preventDefault(); };
   document.addEventListener('contextmenu', block);
@@ -734,7 +768,9 @@ initArc();
 (async () => {
   boot(.15, 'Memeriksa akun…');
   me = await mountNav('studio', { tag: 'STUDIO' });
-  pro = DEMO || isPro(me) || (import.meta.env.DEV && location.search.includes('devpro'));
+  if (GUEST && !(await guestValid())) return guestLogout('/tamu?expired=1'); // akses tamu berakhir atau dicabut
+  if (GUEST) $('#btnExport').textContent = 'Kirim ke tim';
+  pro = DEMO || !!GUEST || isPro(me) || (import.meta.env.DEV && location.search.includes('devpro'));
   protectImages();
   if (!pro) { // banner upgrade untuk akun gratis / belum login
     $('#upBannerLink').href = me ? '/billing' : '/login?mode=signup&next=/billing';
@@ -750,7 +786,11 @@ initArc();
   const fontsReady = Promise.all(FONTS.slice(0, 6).map(f => document.fonts.load(`80px "${f[1]}"`).catch(() => { }))).then(invalidateLayers);
   const pid = new URLSearchParams(location.search).get('p');
   let restored = false;
-  if (pid && me && !DEMO) await openProject(pid);
+  const gid = new URLSearchParams(location.search).get('g'); // admin membuka kiriman klien tamu
+  if (gid && me && isAdmin(me)) {
+    const { data: sub } = await sb.from('guest_submissions').select('label,code,config').eq('id', gid).maybeSingle();
+    if (sub) { $('#projName').value = `${sub.code} · ${sub.label}`; await deserialize(sub.config.pattern_config, sub.config.editor_state); restored = true; $('#saveState').textContent = 'Kiriman klien'; }
+  } else if (pid && me && !DEMO) await openProject(pid);
   else {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
