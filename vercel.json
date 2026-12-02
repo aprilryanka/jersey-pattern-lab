@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/:slug([a-z0-9-]+)", "destination": "/studio.html" }
+    { "source": "/:slug([a-z0-9-]+)", "destination": "/studio" }
   ],
   "headers": [
     { "source": "/models/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
