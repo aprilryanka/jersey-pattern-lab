@@ -2,18 +2,27 @@
 // Aktif di domain demo (jpl-demo.*, demo.*, *-live-demo.*) atau saat dibuka dengan ?demo=1 (untuk uji).
 // Di mode demo: bahasa Inggris saja, semua fitur Pro terbuka, file ekspor diberi watermark,
 // dan semua jalur langganan/login/WhatsApp diganti ajakan membeli lisensi.
-// Branding demo (nama, logo, warna, pasar ID/global) diatur admin di tab Pengaturan dan disimpan di settings.demo_brand,
-// supaya satu demo bisa dibuat tampak seperti milik calon klien. Tahap terakhir export selalu mengarah ke harga lisensi.
+// Branding demo (nama, logo, warna, pasar ID/global, nomor admin) diatur di halaman /settings (dengan passkey).
+// Satu record per klien di settings.demo_brand:<slug>; demo klien dibuka di /<slug> (mis. /ozverlig).
+// Record settings.demo_brand tanpa slug dipakai sebagai tampilan demo umum. Tahap terakhir export selalu mengarah ke harga lisensi.
 
 import { sb } from './supabase.js';
 
-const KEY = 'jpl-demo';
+const KEY = 'jpl-demo', SLUG_KEY = 'jpl-demo-slug';
+const RESERVED = new Set(['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'index']);
+/** Slug klien dari URL: /ozverlig membuka demo klien "ozverlig". Halaman bawaan tidak dihitung. */
+function pathSlug() {
+  const m = /^\/([a-z0-9-]{2,40})\/?$/i.exec(location.pathname);
+  return m && !RESERVED.has(m[1].toLowerCase()) ? m[1].toLowerCase() : '';
+}
 function detect() {
   try {
-    if (/^(jpl-demo|demo)[.-]|-live-demo\./i.test(location.hostname)) return true;
     const q = new URLSearchParams(location.search).get('demo');
+    if (q === '0') { sessionStorage.removeItem(KEY); sessionStorage.removeItem(SLUG_KEY); return false; }
+    const slug = pathSlug();
+    if (slug) { sessionStorage.setItem(KEY, '1'); sessionStorage.setItem(SLUG_KEY, slug); return true; }
+    if (/^(jpl-demo|demo)[.-]|-live-demo\./i.test(location.hostname)) return true;
     if (q === '1') { sessionStorage.setItem(KEY, '1'); return true; }
-    if (q === '0') { sessionStorage.removeItem(KEY); return false; }
     return sessionStorage.getItem(KEY) === '1';
   } catch { return false; }
 }
@@ -46,15 +55,18 @@ export const PRICING = {
 };
 
 // Branding demo. Default: JPL asli. Gagal baca / lambat > 2,5 dtk = pakai default, demo tidak boleh macet.
-export const BRAND = { name: '', logo: '', color: '', market: 'global', showName: true };
+// slug = klien yang record-nya ditemukan (demo klien: default Acid, logo apparel, sponsor, tombol cetak ke nomor admin klien).
+export const BRAND = { slug: '', name: '', logo: '', color: '', market: 'global', showName: true, wa: '' };
 if (DEMO) {
+  const get = async key => { const r = await Promise.race([sb.from('settings').select('value').eq('key', key).maybeSingle(), new Promise(res => setTimeout(res, 2500))]); return r && r.data && r.data.value; };
   try {
-    const r = await Promise.race([sb.from('settings').select('value').eq('key', 'demo_brand').maybeSingle(), new Promise(res => setTimeout(res, 2500))]);
-    const v = r && r.data && r.data.value;
+    let slug = ''; try { slug = pathSlug() || sessionStorage.getItem(SLUG_KEY) || ''; } catch { /* abaikan */ }
+    let v = slug ? await get('demo_brand:' + slug) : null;
+    if (v && typeof v === 'object') BRAND.slug = slug; else v = await get('demo_brand');
     if (v && typeof v === 'object') {
       BRAND.name = String(v.name || '').slice(0, 60); BRAND.color = /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '';
       BRAND.logo = /^data:image\//.test(v.logo || '') ? v.logo : ''; BRAND.market = v.market === 'id' ? 'id' : 'global';
-      BRAND.showName = v.showName !== false;
+      BRAND.showName = v.showName !== false; BRAND.wa = String(v.wa || '').replace(/\D/g, '').slice(0, 15);
     }
   } catch { /* pakai default */ }
 }

@@ -28,6 +28,7 @@ export default defineConfig({
         admin: resolve(__dirname, 'admin.html'),
         akun: resolve(__dirname, 'akun.html'),
         license: resolve(__dirname, 'license.html'),
+        settings: resolve(__dirname, 'settings.html'),
       },
     },
   },
