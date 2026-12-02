@@ -203,3 +203,18 @@ h1, h2, h3 { text-wrap: balance; }
 .demo #harga, .demo #faq, .demo .faq-home, .demo a[href*="wa.me"], .demo .js-wa-home { display: none !important; }
 .demo #btnProjects { display: none !important; }
 .demo a[href="/#harga"], .demo a[href="/#faq"] { display: none !important; }
+
+/* Branding demo klien: logo gambar menggantikan logo JPL; jendela pricing di tahap akhir export */
+.brand-logo { display: block; object-fit: contain; }
+.pill .logo .brand-logo { height: 28px; width: auto; max-width: 150px; }
+.boot-logo .brand-logo { width: 100%; height: 100%; }
+.flogo .brand-logo { height: 24px; width: auto; max-width: 140px; }
+.demo .plan a[href*="wa.me"] { display: inline-flex !important; }
+.gate { display: grid; gap: 14px; }
+.gate p { margin: 0; color: var(--muted); }
+.gate-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gate-plan { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); }
+.gate-plan span { font: 700 20px/1.1 var(--f-display); color: var(--accent); }
+.gate-plan small { color: var(--muted); }
+.gate .btn { justify-self: start; text-decoration: none; }
+@media (max-width: 480px) { .gate-plans { grid-template-columns: 1fr; } }

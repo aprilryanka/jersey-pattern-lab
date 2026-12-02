@@ -416,7 +416,43 @@ async function settings() {
     if (!error) await sb.from('plans').update({ price_monthly: price }).eq('id', 'pro');
     toast(error ? 'Gagal: ' + error.message : 'Pengaturan tersimpan'); btn.disabled = false;
   };
+  view.append(brandCard(S.demo_brand || {}));
   view.append(notifyCard((S.notify || {}).ntfy_topic || ''));
+}
+
+/* branding demo untuk calon klien source code: logo, nama, warna, dan pasar (harga Rupiah atau USD) */
+function brandCard(B) {
+  let logo = /^data:image\//.test(B.logo || '') ? B.logo : '';
+  const name = E('input', { className: 'in', value: B.name || '', placeholder: 'Nama brand klien, mis. MJ Jersey' });
+  const color = E('input', { type: 'color', value: B.color || '#0a7b75', 'aria-label': 'Warna brand' });
+  const market = E('select', { className: 'in' }, E('option', { value: 'id', text: 'Indonesia (Rupiah, bahasa Indonesia)', selected: B.market === 'id' }), E('option', { value: 'global', text: 'Luar negeri (USD, bahasa Inggris)', selected: B.market !== 'id' }));
+  const showName = E('input', { type: 'checkbox', checked: B.showName !== false });
+  const file = E('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'aria-label': 'Logo klien' });
+  const pv = E('img', { alt: 'Pratinjau logo', style: { maxHeight: '48px', maxWidth: '200px', display: logo ? 'block' : 'none', background: 'var(--panel-2)', padding: '6px', borderRadius: '8px' }, src: logo || undefined });
+  const clear = E('button', { className: 'btn sm', type: 'button', text: 'Hapus logo', hidden: !logo });
+  const save = E('button', { className: 'btn primary', text: 'Simpan branding demo' });
+  const show = d => { logo = d; pv.style.display = d ? 'block' : 'none'; if (d) pv.src = d; clear.hidden = !d; };
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    try { show((await shrinkImage(f, 400, 'image/png')).dataUrl); } catch { toast('Logo tidak bisa dibaca'); }
+  };
+  clear.onclick = () => { file.value = ''; show(''); };
+  save.onclick = async () => {
+    save.disabled = true;
+    const value = { name: name.value.trim().slice(0, 60), logo, color: color.value, market: market.value, showName: showName.checked };
+    const { error } = await sb.from('settings').upsert({ key: 'demo_brand', value });
+    toast(error ? 'Gagal: ' + error.message : 'Branding demo tersimpan'); save.disabled = false;
+  };
+  return card('Branding demo klien',
+    E('p', { className: 'hint', text: 'Dipakai di situs demo (jpl-demo.*) supaya terlihat seperti milik calon klien: logo, nama, warna, dan harga lisensi source code. Tahap terakhir export di demo selalu mengarah ke harga lisensi.' }),
+    E('div', { className: 'formgrid' },
+      E('label', { className: 'field' }, 'Nama brand', name),
+      E('label', { className: 'field' }, 'Warna brand', color),
+      E('label', { className: 'field' }, 'Pasar klien', market),
+      E('label', { className: 'field' }, 'Logo (PNG transparan paling bagus)', file, pv, clear),
+      E('label', { className: 'field' }, 'Tampilkan nama di samping logo', showName)),
+    E('div', { className: 'acts' }, save, E('a', { className: 'btn', href: '/studio?demo=1', target: '_blank', rel: 'noopener', text: 'Pratinjau demo' })),
+    E('p', { className: 'hint', text: 'Simpan dulu, lalu buka Pratinjau demo. Ganti ke klien lain kapan saja dengan mengubah isian ini. Pratinjau memakai sesi tab ini; tambahkan ?demo=0 untuk keluar.' }));
 }
 
 /* notifikasi HP lewat aplikasi ntfy (gratis, tanpa akun) */

@@ -2,6 +2,10 @@
 // Aktif di domain demo (jpl-demo.*, demo.*) atau saat dibuka dengan ?demo=1 (untuk uji).
 // Di mode demo: bahasa Inggris saja, semua fitur Pro terbuka, file ekspor diberi watermark,
 // dan semua jalur langganan/login/WhatsApp diganti ajakan membeli lisensi.
+// Branding demo (nama, logo, warna, pasar ID/global) diatur admin di tab Pengaturan dan disimpan di settings.demo_brand,
+// supaya satu demo bisa dibuat tampak seperti milik calon klien. Tahap terakhir export selalu mengarah ke harga lisensi.
+
+import { sb } from './supabase.js';
 
 const KEY = 'jpl-demo';
 function detect() {
@@ -20,34 +24,65 @@ export const GUMROAD_PRO = 'https://aprilryan.gumroad.com/l/jpl-pro';
 
 if (DEMO && typeof document !== 'undefined') document.documentElement.classList.add('demo');
 
-const MARK = 'JERSEY PATTERN LAB · DEMO';
+// Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'global' dalam USD (Gumroad).
+export const PRICING = {
+  id: {
+    plans: [
+      { name: 'Source Code', price: 'Rp3.000.000', note: 'Sekali bayar', items: [
+        'Source code lengkap aplikasi web', 'Tutorial pemasangan tertulis, Anda pasang sendiri', 'Rebrand bebas: logo, warna, domain',
+        'Hanya untuk dipakai tim Anda sendiri', 'Tidak boleh dijual atau dibagikan ulang', 'Tidak boleh dijadikan layanan berlangganan'] },
+      { name: 'Source Code + Pemasangan', price: 'Rp4.000.000', note: 'Rp3 jt + Rp1 jt pemasangan', items: [
+        'Semua isi paket Source Code', 'Pemasangan dan maintenance Rp1.000.000 (opsional): kami bantu pasang Supabase, Vercel, dan domain', 'Bantuan teknis setelah pemasangan',
+        'Aturan pemakaian sama: untuk tim sendiri, tanpa jual ulang, tanpa berlangganan'] },
+    ],
+  },
+  global: {
+    plans: [
+      { name: 'Basic', price: '$1,190', note: 'one-time' },
+      { name: 'Pro', price: '$1,990', note: 'one-time' },
+    ],
+  },
+};
 
-/** Tambahkan watermark DEMO ke file gambar (PNG/JPG) atau SVG. File lain dikembalikan apa adanya. */
-export async function watermark(blob) {
-  if (!DEMO || !blob) return blob;
-  const type = blob.type || '';
-  if (type === 'image/svg+xml') {
-    const svg = await blob.text();
-    const vb = /viewBox="([\d.\-\s]+)"/.exec(svg);
-    const [x, y, w, h] = vb ? vb[1].trim().split(/\s+/).map(Number) : [0, 0, 1000, 1000];
-    const fs = Math.max(w, h) / 30;
-    let marks = '';
-    for (let yy = y + fs; yy < y + h; yy += fs * 5) for (let xx = x - w * .2; xx < x + w; xx += fs * 14)
-      marks += `<text x="${xx.toFixed(1)}" y="${yy.toFixed(1)}" font-family="Arial,sans-serif" font-weight="700" font-size="${fs.toFixed(1)}" fill="#000" fill-opacity=".14" transform="rotate(-20 ${xx.toFixed(1)} ${yy.toFixed(1)})">${MARK}</text>`;
-    return new Blob([svg.replace(/<\/svg>\s*$/, `<g id="demo-watermark" pointer-events="none">${marks}</g></svg>`)], { type });
-  }
-  if (!/^image\/(png|jpeg|webp)$/.test(type)) return blob;
-  const bmp = await createImageBitmap(blob);
-  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
-  const fs = Math.max(18, Math.round(Math.max(c.width, c.height) / 28));
-  g.font = `700 ${fs}px Arial, sans-serif`; g.textBaseline = 'middle';
-  g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(-20 * Math.PI / 180);
-  const span = Math.hypot(c.width, c.height);
-  for (let yy = -span / 2; yy < span / 2; yy += fs * 4.5) for (let xx = -span / 2; xx < span / 2; xx += fs * 15) {
-    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillText(MARK, xx + 1, yy + 1);
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillText(MARK, xx, yy);
-  }
-  g.restore();
-  return new Promise(r => c.toBlob(b => r(b || blob), type, .92));
+// Branding demo. Default: JPL asli. Gagal baca / lambat > 2,5 dtk = pakai default, demo tidak boleh macet.
+export const BRAND = { name: '', logo: '', color: '', market: 'global', showName: true };
+if (DEMO) {
+  try {
+    const r = await Promise.race([sb.from('settings').select('value').eq('key', 'demo_brand').maybeSingle(), new Promise(res => setTimeout(res, 2500))]);
+    const v = r && r.data && r.data.value;
+    if (v && typeof v === 'object') {
+      BRAND.name = String(v.name || '').slice(0, 60); BRAND.color = /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '';
+      BRAND.logo = /^data:image\//.test(v.logo || '') ? v.logo : ''; BRAND.market = v.market === 'id' ? 'id' : 'global';
+      BRAND.showName = v.showName !== false;
+    }
+  } catch { /* pakai default */ }
 }
+export const BRAND_NAME = BRAND.name || 'Jersey Pattern Lab';
+/** Teks sesuai pasar demo: dt(inggris, indonesia). */
+export const dt = (en, id) => (BRAND.market === 'id' ? id : en);
+
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+const lum = c => (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255;
+/** Turunkan token aksen terang dan gelap dari satu warna brand. */
+function brandCss(h) {
+  const c = rgb(h), W = [255, 255, 255], K = [0, 0, 0];
+  const lt = `--accent:${h};--accent-2:${hex(mix(c, K, .25))};--accent-ink:${lum(c) > .6 ? '#111111' : '#ffffff'};--accent-soft:${hex(mix(c, W, .86))};`;
+  const d = lum(c) < .45 ? mix(c, W, .4) : c;
+  const dk = `--accent:${hex(d)};--accent-2:${hex(mix(d, W, .3))};--accent-ink:${lum(d) > .55 ? '#0b0f0f' : '#ffffff'};--accent-soft:${hex(mix(d, [20, 29, 28], .82))};`;
+  return `:root:root{${lt}}@media (prefers-color-scheme:dark){:root:root:not([data-theme="light"]){${dk}}}:root:root[data-theme="dark"]{${dk}}`;
+}
+if (DEMO && typeof document !== 'undefined') {
+  if (BRAND.color) document.head.append(Object.assign(document.createElement('style'), { textContent: brandCss(BRAND.color) }));
+  if (BRAND.logo) { const ic = document.querySelector('link[rel~="icon"]'); if (ic) { ic.href = BRAND.logo; ic.removeAttribute('type'); } }
+  if (BRAND.name && !/^\/license/.test(location.pathname)) {
+    const re = /Jersey Pattern Lab/g, swap = () => {
+      document.title = document.title.replace(re, BRAND.name);
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(re, BRAND.name);
+    };
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', swap) : swap();
+  }
+}
+

@@ -5,8 +5,8 @@ import { initArc } from '../studio/arc-ui.js';
 import { sb, isPro } from '../lib/supabase.js';
 import { mountNav } from '../lib/nav.js';
 import { t, panelLabel, locale } from '../lib/i18n.js';
-import { $, $$, E, toast, modal, download, withProgress, shrinkImage, waLink } from '../lib/ui.js';
-import { DEMO } from '../lib/demo.js';
+import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, waLink } from '../lib/ui.js';
+import { DEMO, dt } from '../lib/demo.js';
 import { STYLE_PALETTE } from '../studio/motifs.js';
 import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb, drawBasic } from '../studio/basic.js';
 import { initAdvanced } from '../studio/advanced.js';
@@ -510,7 +510,7 @@ function openVector() {
     }, 40);
   };
   dl.onclick = () => { if (!pro || !result?.svg) return; download(new Blob([result.svg], { type: 'image/svg+xml' }), `jpl-pattern-vector-${vecKind}.svg`); toast('SVG diunduh'); };
-  cp.onclick = async () => { if (!pro || !result?.svg) return; try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
+  cp.onclick = async () => { if (!pro || !result?.svg) return; if (DEMO) return demoGate(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
   return m;
 }
 $('#btnVector').onclick = openVector;
@@ -551,7 +551,7 @@ async function snapshotBlob(size = 480) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
 }
 async function save() {
-  if (DEMO) { scheduleDraft(); toast('Saving projects is turned off in the demo. Your design stays in this browser.'); return; }
+  if (DEMO) { scheduleDraft(); toast(dt('Saving projects is turned off in the demo. Your design stays in this browser.', 'Simpan project dimatikan di demo. Desain Anda tetap ada di browser ini.')); return; }
   if (!me) { scheduleDraft(); location.href = '/login?next=' + encodeURIComponent('/studio'); return; }
   const btn = $('#btnSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
   try {
@@ -584,7 +584,7 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's'
 $('#projName').oninput = markDirty;
 if ($('#projName').value === 'Desain tanpa judul') $('#projName').value = t('Desain tanpa judul');
 { const cta = document.querySelector('.studio-cta-btn');
-  if (cta && DEMO) { cta.href = '/license#pricing'; cta.removeAttribute('target'); cta.textContent = 'Get this studio for your brand'; cta.dataset.noI18n = ''; const lb = document.querySelector('.studio-cta-label'); if (lb) { lb.textContent = 'Want this on your own website?'; lb.dataset.noI18n = ''; } }
+  if (cta && DEMO) { cta.href = '/license#pricing'; cta.removeAttribute('target'); cta.textContent = dt('Get this studio for your brand', 'Pakai studio ini untuk brand Anda'); cta.dataset.noI18n = ''; const lb = document.querySelector('.studio-cta-label'); if (lb) { lb.textContent = dt('Want this on your own website?', 'Mau studio ini di website Anda sendiri?'); lb.dataset.noI18n = ''; } }
   else if (cta) cta.href = waLink('Halo, saya mau cetak jersey fisik dari Jersey Pattern Lab'); }
 
 async function openProject(id) {
@@ -596,7 +596,7 @@ async function openProject(id) {
   history.replaceState(null, '', '/studio?p=' + projectId);
 }
 $('#btnProjects').onclick = async () => {
-  if (DEMO) { toast('Projects are turned off in the demo.'); return; }
+  if (DEMO) { toast(dt('Projects are turned off in the demo.', 'Project dimatikan di demo.')); return; }
   if (!me) { location.href = '/login?next=/studio'; return; }
   const grid = E('div', { className: 'projgrid' }, E('p', { className: 'hint', text: 'Memuat…' }));
   const m = modal('Project saya', E('div', { style: { display: 'grid', gap: '12px' } },

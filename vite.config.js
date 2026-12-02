@@ -17,7 +17,7 @@ const metaPixel = () => ({
 export default defineConfig({
   plugins: [metaPixel()],
   build: {
-    target: 'es2020',
+    target: 'es2022',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       input: {
