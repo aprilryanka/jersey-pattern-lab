@@ -1,5 +1,5 @@
 // Mode demo untuk calon pembeli lisensi source code (pasar luar negeri).
-// Aktif di domain demo (jpl-demo.*, demo.*) atau saat dibuka dengan ?demo=1 (untuk uji).
+// Aktif di domain demo (jpl-demo.*, demo.*, *-live-demo.*) atau saat dibuka dengan ?demo=1 (untuk uji).
 // Di mode demo: bahasa Inggris saja, semua fitur Pro terbuka, file ekspor diberi watermark,
 // dan semua jalur langganan/login/WhatsApp diganti ajakan membeli lisensi.
 // Branding demo (nama, logo, warna, pasar ID/global) diatur admin di tab Pengaturan dan disimpan di settings.demo_brand,
@@ -10,7 +10,7 @@ import { sb } from './supabase.js';
 const KEY = 'jpl-demo';
 function detect() {
   try {
-    if (/^(jpl-demo|demo)[.-]/i.test(location.hostname)) return true;
+    if (/^(jpl-demo|demo)[.-]|-live-demo\./i.test(location.hostname)) return true;
     const q = new URLSearchParams(location.search).get('demo');
     if (q === '1') { sessionStorage.setItem(KEY, '1'); return true; }
     if (q === '0') { sessionStorage.removeItem(KEY); return false; }
