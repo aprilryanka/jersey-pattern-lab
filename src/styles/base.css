@@ -218,3 +218,7 @@ h1, h2, h3 { text-wrap: balance; }
 .gate-plan small { color: var(--muted); }
 .gate .btn { justify-self: start; text-decoration: none; }
 @media (max-width: 480px) { .gate-plans { grid-template-columns: 1fr; } }
+
+/* Tamu vendor: tanpa simpan/project; hasil dikirim ke tim */
+.guest #btnSave, .guest #btnProjects { display: none !important; }
+.gate .code { font: 700 28px/1.1 var(--f-mono); letter-spacing: .08em; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-m); text-align: center; user-select: all; }

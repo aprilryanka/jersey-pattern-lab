@@ -4,6 +4,7 @@ import { E } from './ui.js';
 import { themeButton } from './theme.js';
 import { trackView } from './track.js';
 import { DEMO, BRAND, BRAND_NAME, dt } from './demo.js';
+import { GUEST, guestLogout } from './guest.js';
 
 export const JPL_LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M20 14l-10 7 5 9 5-3v23h24V27l5 3 5-9-10-7h-6a6 6 0 0 1-12 0z" fill="var(--accent-ink)"/><path d="M26 30l6 8 6-8" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/></svg>';
 export const LOGO_SVG = DEMO && BRAND.logo ? `<img class="brand-logo" src="${BRAND.logo}" alt="">` : JPL_LOGO;
@@ -38,6 +39,7 @@ addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('
 export async function mountNav(current, { tag } = {}) {
   trackView();
   if (DEMO) return mountDemoNav(current, tag);
+  if (GUEST) return mountGuestNav(tag);
   const me = await getMe().catch(() => null);
   const plan = planOf(me);
   const links = [
@@ -91,6 +93,17 @@ function mountDemoNav(current, tag) {
     setName(E('a', { className: 'logo', href: '/', html: LOGO_SVG + logoName() + (tag ? `<span class="tag">${tag}</span>` : '') })),
     nav, act, menu);
   menu.onclick = () => { const o = pill.classList.toggle('open'); menu.setAttribute('aria-expanded', String(o)); };
+  document.body.prepend(E('div', { className: 'navwrap' }, pill));
+  return null;
+}
+
+/** Navbar tamu vendor: tanpa menu akun, hanya nama klien dan tombol keluar. */
+function mountGuestNav(tag) {
+  const act = E('div', { className: 'act' }, themeButton(),
+    E('span', { className: 'chip', text: 'TAMU' }), E('span', { className: 'who', text: GUEST.label || '' }),
+    E('button', { className: 'btn sm ghost', text: 'Keluar', on: { click: () => guestLogout() } }));
+  const pill = E('div', { className: 'pill' },
+    setName(E('a', { className: 'logo', href: '/studio', html: LOGO_SVG + logoName() + (tag ? `<span class="tag">${tag}</span>` : '') })), act);
   document.body.prepend(E('div', { className: 'navwrap' }, pill));
   return null;
 }

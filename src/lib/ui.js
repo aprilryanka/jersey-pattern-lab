@@ -1,5 +1,6 @@
 import { t, locale } from './i18n.js';
 import { DEMO, BRAND, PRICING, dt } from './demo.js';
+import { GUEST } from './guest.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -50,6 +51,7 @@ export function modal(title, body, { wide = false, onClose } = {}) {
 /** Unduh blob sebagai file. */
 export async function download(blob, name) {
   if (DEMO) return demoGate();
+  if (GUEST) return document.dispatchEvent(new CustomEvent('jpl:guest-export')); // tamu tidak bisa mengunduh: diarahkan ke Kirim ke tim
   const u = URL.createObjectURL(blob);
   const a = E('a', { href: u, download: name });
   document.body.append(a); a.click(); a.remove();

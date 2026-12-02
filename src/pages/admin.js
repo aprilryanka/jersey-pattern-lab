@@ -387,6 +387,65 @@ async function faqs() {
   load();
 }
 
+/* ---------- Klien tamu: akses sementara + kiriman desain ---------- */
+async function guests() {
+  const genPass = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+  const when = d => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const label = E('input', { className: 'in', placeholder: 'Nama klien, mis. Persija Fans', maxLength: 60 });
+  const user = E('input', { className: 'in', placeholder: 'ID login, mis. persija1', autocapitalize: 'none' });
+  const pass = E('input', { className: 'in', value: genPass() });
+  const hours = E('select', { className: 'in' }, [[1, '1 jam'], [24, '1 hari'], [72, '3 hari'], [168, '7 hari']].map(([v, t]) => E('option', { value: v, text: t, selected: v === 24 })));
+  const mk = E('button', { className: 'btn primary', text: 'Buat akses' });
+  const out = E('div'), accList = E('div'), subList = E('div', { style: { display: 'grid', gap: '10px' } });
+  const find = E('input', { className: 'in', placeholder: 'Cari kode desain, mis. JPL-7K3Q9A', 'aria-label': 'Cari kode desain' });
+  mk.onclick = async () => {
+    mk.disabled = true;
+    const { error } = await sb.rpc('admin_guest_create', { p_user: user.value, p_pass: pass.value, p_label: label.value, p_hours: +hours.value });
+    mk.disabled = false;
+    if (error) return toast('Gagal: ' + error.message);
+    const txt = `Studio JPL\nBuka: ${location.origin}/tamu\nID: ${user.value.trim().toLowerCase()}\nPassword: ${pass.value}\nBerlaku: ${hours.selectedOptions[0].text}`;
+    out.replaceChildren(E('pre', { className: 'hint', text: txt, style: { whiteSpace: 'pre-wrap', margin: '10px 0 6px' } }),
+      E('button', { className: 'btn sm', text: 'Salin akses', on: { click: () => navigator.clipboard?.writeText(txt).then(() => toast('Akses tersalin')) } }));
+    user.value = ''; label.value = ''; pass.value = genPass(); loadAcc();
+  };
+  async function loadAcc() {
+    const { data } = await sb.from('guest_accounts').select('id,username,label,expires_at,revoked').order('created_at', { ascending: false });
+    accList.replaceChildren(...((data || []).length ? data.map(a => {
+      const live = !a.revoked && new Date(a.expires_at) > new Date();
+      return E('div', { className: 'acts', style: { alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' } },
+        E('b', { text: a.label || a.username }),
+        E('span', { className: 'hint', style: { margin: 0 }, text: `ID ${a.username} · ${live ? 'aktif sampai ' + when(a.expires_at) : a.revoked ? 'dicabut' : 'kedaluwarsa'}` }),
+        E('span', { style: { flex: 1 } }),
+        live ? confirmBtn('Cabut', async () => { await sb.from('guest_accounts').update({ revoked: true }).eq('id', a.id); loadAcc(); }) : null,
+        confirmBtn('Hapus', async () => { await sb.from('guest_accounts').delete().eq('id', a.id); loadAcc(); }));
+    }) : [E('p', { className: 'hint', text: 'Belum ada akses tamu.' })]));
+  }
+  async function loadSub() {
+    const { data } = await sb.from('guest_submissions').select('id,label,code,note,seed,thumb,reference,created_at').order('created_at', { ascending: false }).limit(100);
+    const q = find.value.trim().toUpperCase(), rows = (data || []).filter(r => !q || r.code.includes(q));
+    subList.replaceChildren(...(rows.length ? rows.map(r => E('div', { className: 'card-l', style: { padding: '12px', display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap' } },
+      r.thumb ? E('img', { src: r.thumb, alt: 'Pratinjau desain ' + r.code, style: { width: '96px', height: '96px', objectFit: 'cover', borderRadius: '10px' } }) : null,
+      E('div', { style: { flex: 1, minWidth: '200px', display: 'grid', gap: '4px' } },
+        E('b', { text: `${r.code} · ${r.label || 'Tamu'}` }),
+        E('span', { className: 'hint', style: { margin: 0 }, text: `${when(r.created_at)}${r.seed ? ' · seed ' + r.seed : ''}` }),
+        r.note ? E('span', { text: r.note }) : null,
+        E('div', { className: 'acts' },
+          E('a', { className: 'btn sm primary', href: '/studio?g=' + r.id, target: '_blank', rel: 'noopener', text: 'Buka di Studio' }),
+          E('button', { className: 'btn sm', text: 'Salin kode', on: { click: () => navigator.clipboard?.writeText(r.code).then(() => toast('Kode tersalin')) } }),
+          r.reference ? E('button', { className: 'btn sm', text: 'Gambar referensi', on: { click: () => modal('Gambar referensi · ' + r.code, E('img', { src: r.reference, alt: 'Gambar referensi', style: { maxWidth: '100%', borderRadius: '10px' } }), { wide: true }) } }) : null,
+          confirmBtn('Hapus', async () => { await sb.from('guest_submissions').delete().eq('id', r.id); loadSub(); }))))) : [E('p', { className: 'hint', text: 'Belum ada kiriman.' })]));
+  }
+  find.oninput = loadSub;
+  view.append(
+    card('Buat akses tamu',
+      E('p', { className: 'hint', text: 'Berikan ID dan password ini ke calon klien. Mereka bisa mendesain penuh di Studio, tapi tidak bisa mengunduh; hasilnya dikirim ke tim dengan kode desain.' }),
+      E('div', { className: 'formgrid' }, E('label', { className: 'field' }, 'Nama klien', label), E('label', { className: 'field' }, 'ID login', user), E('label', { className: 'field' }, 'Password', pass), E('label', { className: 'field' }, 'Masa aktif', hours)),
+      mk, out),
+    card('Akses tamu', accList),
+    card('Kiriman klien', E('label', { className: 'field' }, 'Cari kode', find), subList));
+  loadAcc(); loadSub();
+}
+
 /* ---------- Pengaturan ---------- */
 async function settings() {
   const { data } = await sb.from('settings').select('key,value');
@@ -443,7 +502,7 @@ function notifyCard(topic) {
 }
 
 /* ---------- router ---------- */
-const VIEWS = { overview, payments, users, models, orders, testimonials, faqs, settings };
+const VIEWS = { overview, payments, users, models, orders, testimonials, faqs, guests, settings };
 async function go(t) {
   $$('.atabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t)));
   view.replaceChildren();
