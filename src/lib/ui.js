@@ -1,5 +1,5 @@
 import { t, locale } from './i18n.js';
-import { DEMO, watermark } from './demo.js';
+import { DEMO, BRAND, PRICING, dt } from './demo.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -49,11 +49,21 @@ export function modal(title, body, { wide = false, onClose } = {}) {
 
 /** Unduh blob sebagai file. */
 export async function download(blob, name) {
-  if (DEMO) blob = await watermark(blob);
+  if (DEMO) return demoGate();
   const u = URL.createObjectURL(blob);
   const a = E('a', { href: u, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 8000);
+}
+
+/** Demo: tahap terakhir sebelum file diunduh selalu mengarah ke harga lisensi source code. */
+export function demoGate() {
+  const plans = PRICING[BRAND.market].plans;
+  const body = E('div', { className: 'gate' },
+    E('p', { text: dt('Your design is ready. Downloading files is part of the source code license, so this demo stops here.', 'Desain Anda sudah siap. Unduh file adalah bagian dari lisensi source code, jadi demo berhenti di tahap ini.') }),
+    E('div', { className: 'gate-plans' }, plans.map(p => E('div', { className: 'gate-plan' }, E('b', { text: p.name }), E('span', { text: p.price }), E('small', { text: p.note })))),
+    E('a', { className: 'btn primary lg', href: '/license#pricing', text: dt('See license pricing', 'Lihat harga lisensi') }));
+  return modal(dt('Get the source code to download', 'Dapatkan source code untuk mengunduh'), body);
 }
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));

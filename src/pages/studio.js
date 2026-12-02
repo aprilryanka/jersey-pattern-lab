@@ -5,8 +5,8 @@ import { initArc } from '../studio/arc-ui.js';
 import { sb, isPro } from '../lib/supabase.js';
 import { mountNav } from '../lib/nav.js';
 import { t, panelLabel, locale } from '../lib/i18n.js';
-import { $, $$, E, toast, modal, download, withProgress, shrinkImage, waLink } from '../lib/ui.js';
-import { DEMO } from '../lib/demo.js';
+import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, waLink } from '../lib/ui.js';
+import { DEMO, BRAND, BRAND_NAME, dt } from '../lib/demo.js';
 import { STYLE_PALETTE } from '../studio/motifs.js';
 import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb, drawBasic } from '../studio/basic.js';
 import { initAdvanced } from '../studio/advanced.js';
@@ -18,6 +18,7 @@ import { startTour, tourSeen } from '../studio/tour.js';
 import { VEC_DEFAULT, VEC_SLIDERS, vecSource, vectorize } from '../studio/vectorize.js';
 import DEFAULT_PANELS from '../studio/default-panels.json';
 
+const DRAFT_KEY = DEMO && BRAND.slug ? 'jpl_draft_' + BRAND.slug : 'jpl_draft'; // tiap klien demo punya draft sendiri
 const fmt = (n, d = 1) => (+n).toFixed(d).replace('.', ',');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PHONE = matchMedia('(max-width: 760px)').matches;
@@ -510,7 +511,7 @@ function openVector() {
     }, 40);
   };
   dl.onclick = () => { if (!pro || !result?.svg) return; download(new Blob([result.svg], { type: 'image/svg+xml' }), `jpl-pattern-vector-${vecKind}.svg`); toast('SVG diunduh'); };
-  cp.onclick = async () => { if (!pro || !result?.svg) return; try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
+  cp.onclick = async () => { if (!pro || !result?.svg) return; if (DEMO) return demoGate(); try { await navigator.clipboard.writeText(result.svg); toast('Kode SVG disalin'); } catch { toast('Tidak bisa menyalin, pakai Unduh SVG'); } };
   return m;
 }
 $('#btnVector').onclick = openVector;
@@ -543,7 +544,7 @@ async function deserialize(pc = {}, es = {}) {
 }
 function markDirty() { dirtySince = Date.now(); $('#saveState').textContent = projectId ? 'Ada perubahan' : 'Belum disimpan'; scheduleDraft(); }
 let draftT = 0;
-function scheduleDraft() { clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem('jpl_draft', JSON.stringify({ name: $('#projName').value, id: projectId, ...serialize() })); } catch (e) { } }, 1200); }
+function scheduleDraft() { clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ name: $('#projName').value, id: projectId, ...serialize() })); } catch (e) { } }, 1200); }
 
 async function snapshotBlob(size = 480) {
   flushTexture();
@@ -551,7 +552,7 @@ async function snapshotBlob(size = 480) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
 }
 async function save() {
-  if (DEMO) { scheduleDraft(); toast('Saving projects is turned off in the demo. Your design stays in this browser.'); return; }
+  if (DEMO) { scheduleDraft(); toast(dt('Saving projects is turned off in the demo. Your design stays in this browser.', 'Simpan project dimatikan di demo. Desain Anda tetap ada di browser ini.')); return; }
   if (!me) { scheduleDraft(); location.href = '/login?next=' + encodeURIComponent('/studio'); return; }
   const btn = $('#btnSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
   try {
@@ -584,8 +585,40 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's'
 $('#projName').oninput = markDirty;
 if ($('#projName').value === 'Desain tanpa judul') $('#projName').value = t('Desain tanpa judul');
 { const cta = document.querySelector('.studio-cta-btn');
-  if (cta && DEMO) { cta.href = '/license#pricing'; cta.removeAttribute('target'); cta.textContent = 'Get this studio for your brand'; cta.dataset.noI18n = ''; const lb = document.querySelector('.studio-cta-label'); if (lb) { lb.textContent = 'Want this on your own website?'; lb.dataset.noI18n = ''; } }
+  if (cta && DEMO && !BRAND.slug) { cta.href = '/license#pricing'; cta.removeAttribute('target'); cta.textContent = dt('Get this studio for your brand', 'Pakai studio ini untuk brand Anda'); cta.dataset.noI18n = ''; const lb = document.querySelector('.studio-cta-label'); if (lb) { lb.textContent = dt('Want this on your own website?', 'Mau studio ini di website Anda sendiri?'); lb.dataset.noI18n = ''; } }
+  else if (cta && BRAND.slug) { cta.removeAttribute('target'); cta.href = '#'; cta.onclick = e => { e.preventDefault(); orderModal(); }; }
   else if (cta) cta.href = waLink('Halo, saya mau cetak jersey fisik dari Jersey Pattern Lab'); }
+
+/** Demo klien: tombol cetak jersey fisik meminta nomor WhatsApp admin, lalu membuka chat berisi pesanan. */
+function orderModal() {
+  const label = dt('Admin WhatsApp number', 'Nomor WhatsApp admin');
+  const num = E('input', { className: 'in', type: 'tel', inputMode: 'numeric', value: BRAND.wa, placeholder: '62812xxxxxxx', 'aria-label': label });
+  const go = E('button', { className: 'btn primary lg', type: 'button', text: dt('Open WhatsApp', 'Buka WhatsApp') });
+  const m = modal(dt('Print physical jerseys', 'Cetak jersey fisik'), E('div', { className: 'gate' },
+    E('p', { text: dt('On your own site this button opens your admin WhatsApp with the order. Enter the admin number to try it.', 'Di website Anda, tombol ini langsung membuka WhatsApp admin dengan pesanan cetak. Masukkan nomor admin untuk mencobanya.') }),
+    E('label', { className: 'field' }, label, num), go));
+  go.onclick = () => {
+    let n = num.value.replace(/\D/g, ''); if (n.startsWith('0')) n = '62' + n.slice(1);
+    if (n.length < 8) return toast(dt('Enter a valid number', 'Masukkan nomor yang valid'));
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(dt('Hello, I want to print physical jerseys from my design at ' + BRAND_NAME, 'Halo, saya mau cetak jersey fisik dari desain saya di ' + BRAND_NAME))}`, '_blank', 'noopener');
+    m.close();
+  };
+  num.focus();
+}
+
+/** Demo klien: tampilan awal = motif Acid, logo apparel dari logo klien, dan sponsor bertuliskan nama brand. */
+async function clientDefaults() {
+  setMode('acid');
+  S.layers = []; selId = null;
+  newText('front', { text: BRAND_NAME, size: 56, ly: p => p.h * .36 });
+  contrastText();
+  if (BRAND.logo) {
+    const p = panelByRole('front'), img = new Image();
+    await new Promise(r => { img.onload = img.onerror = r; img.src = BRAND.logo; });
+    S.layers.push({ id: 'l' + (layerSeq++), type: 'image', panel: p.id, _role: 'front', src: BRAND.logo, img, name: BRAND_NAME.slice(0, 30), rot: 0, opacity: 1, w: 55, lx: p.w * .3, ly: p.h * .2 });
+  }
+  syncLayers(); invalidateLayers();
+}
 
 async function openProject(id) {
   const { data, error } = await sb.from('projects').select('*').eq('id', id).maybeSingle();
@@ -596,7 +629,7 @@ async function openProject(id) {
   history.replaceState(null, '', '/studio?p=' + projectId);
 }
 $('#btnProjects').onclick = async () => {
-  if (DEMO) { toast('Projects are turned off in the demo.'); return; }
+  if (DEMO) { toast(dt('Projects are turned off in the demo.', 'Project dimatikan di demo.')); return; }
   if (!me) { location.href = '/login?next=/studio'; return; }
   const grid = E('div', { className: 'projgrid' }, E('p', { className: 'hint', text: 'Memuat…' }));
   const m = modal('Project saya', E('div', { style: { display: 'grid', gap: '12px' } },
@@ -716,13 +749,15 @@ initArc();
   boot(.85, 'Menggambar pola…');
   const fontsReady = Promise.all(FONTS.slice(0, 6).map(f => document.fonts.load(`80px "${f[1]}"`).catch(() => { }))).then(invalidateLayers);
   const pid = new URLSearchParams(location.search).get('p');
+  let restored = false;
   if (pid && me && !DEMO) await openProject(pid);
   else {
     try {
-      const d = JSON.parse(localStorage.getItem('jpl_draft') || 'null');
-      if (d && d.editor_state) { $('#projName').value = d.name || t('Desain tanpa judul'); projectId = me ? d.id || null : null; await deserialize(d.pattern_config, d.editor_state); $('#saveState').textContent = 'Draft dipulihkan'; }
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (d && d.editor_state) { $('#projName').value = d.name || t('Desain tanpa judul'); projectId = me ? d.id || null : null; await deserialize(d.pattern_config, d.editor_state); restored = true; $('#saveState').textContent = 'Draft dipulihkan'; }
     } catch (e) { }
   }
+  if (DEMO && BRAND.slug && !restored) await clientDefaults();
   await Promise.race([fontsReady, new Promise(r => setTimeout(r, 2500))]);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   bootDone();
