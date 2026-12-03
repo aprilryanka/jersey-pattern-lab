@@ -30,6 +30,18 @@ const setK = (id, val, sub) => { const k = $(id); k.querySelector('b').textConte
   sb.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', me.user.id)
     .then(({ count }) => setK('#kProj', String(count ?? 0)));
 
+  // Bonus Jerseypreneur: hanya tampil untuk akun baru dari web member yang belum klaim.
+  sb.rpc('pro_claim_status').then(({ data }) => {
+    if (!data || !data.eligible || data.claimed) return;
+    $('#proBonus').hidden = false;
+    $('#proBonusBtn').onclick = async () => {
+      const btn = $('#proBonusBtn'); btn.disabled = true; $('#proBonusErr').textContent = '';
+      const { error } = await sb.rpc('claim_pro_bundle');
+      if (error) { $('#proBonusErr').textContent = error.message; btn.disabled = false; return; }
+      toast('Pro aktif 30 hari. Selamat berkarya!'); await getMe(true); location.reload();
+    };
+  });
+
   $('#logout').onclick = signOut;
   $('#forgotLink').href = '/login?mode=forgot&email=' + encodeURIComponent(email);
 
