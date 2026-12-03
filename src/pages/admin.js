@@ -151,6 +151,8 @@ async function users() {
   const box = E('div');
   view.append(card('Pengguna', E('div', { className: 'toolbar' }, q), box));
   const map = await userMap(true), list = Object.values(map);
+  const { data: claims } = await sb.from('pro_claims').select('user_id');
+  const claimed = new Set((claims || []).map(c => c.user_id));
   const draw = () => {
     const s = q.value.toLowerCase();
     const rows = list.filter(u => !s || (u.email || '').toLowerCase().includes(s) || (u.name || '').toLowerCase().includes(s)).slice(0, 300).map(u => {
@@ -179,7 +181,7 @@ async function users() {
           u.id !== me.user.id ? E('button', { className: 'btn sm danger', text: u.banned ? 'Buka blokir' : 'Blokir', on: { click: () => upd({ banned: !u.banned }, u.banned ? 'Blokir dibuka' : 'Pengguna diblokir') } }) : null));
       return E('tr', {},
         E('td', {}, E('b', { text: u.email }), E('br'), E('small', { className: 'hint', text: (u.name || '—') + ' · daftar ' + fmtDate(u.created_at) })),
-        E('td', {}, status, u.banned ? E('span', { className: 'pill-s rejected', text: ' DIBLOKIR' }) : null),
+        E('td', {}, status, claimed.has(u.id) ? E('span', { className: 'pill-s', text: ' BONUS JERSEYPRENEUR', title: 'Sudah klaim Pro 30 hari dari web member' }) : null, u.banned ? E('span', { className: 'pill-s rejected', text: ' DIBLOKIR' }) : null),
         E('td', { className: 'num', text: u.projects }),
         E('td', {}, acts));
     });
