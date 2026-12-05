@@ -33,7 +33,7 @@ export const GUMROAD_PRO = 'https://aprilryan.gumroad.com/l/jpl-pro';
 
 if (DEMO && typeof document !== 'undefined') document.documentElement.classList.add('demo');
 
-// Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'my' (Malaysia) dalam Rupiah dengan halaman berbahasa Inggris (WhatsApp),
+// Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'my' (Malaysia) dalam RM dengan halaman berbahasa Inggris (WhatsApp; kurs acuan Rp4.340 per RM, 1 Rp1 jt = RM230),
 // pasar 'global' dalam USD (Gumroad).
 export const PRICING = {
   id: {
@@ -48,10 +48,14 @@ export const PRICING = {
     ],
   },
   my: {
+    addon: 'Optional extra: a new 3D jersey model made for you, RM230 per model.',
     plans: [
-      { name: 'Source Code', price: 'Rp10.000.000', note: 'One-time', items: [
+      { name: 'Source Code', price: 'RM2,300', note: 'One-time', items: [
         'Full source code of the web app', 'Written setup guide, you install it yourself', 'Rebrand freely: logo, colors, domain',
         'For your own team or company only', 'No reselling or sharing of the source code', 'No subscription or membership service for third parties'] },
+      { name: 'Source Code + Installation', price: 'RM2,530', note: 'RM2,300 + RM230', items: [
+        'Everything in the Source Code package', 'Installation and maintenance RM230 (one-time, optional): we help set up Supabase, Vercel and your domain', 'Technical help after installation',
+        'Same usage rules: your own team only, no reselling, no subscription service'] },
     ],
   },
   global: {
