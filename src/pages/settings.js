@@ -48,7 +48,7 @@ function edit(row) {
   const slug = E('input', { className: 'in', value: row ? row.slug : '', placeholder: 'ozverlig', disabled: !isNew || (row && row.slug === ''), maxLength: 40, 'aria-label': 'Slug alamat' });
   const name = E('input', { className: 'in', value: B.name || '', placeholder: 'Nama brand klien, mis. OZVERLIG', maxLength: 60 });
   const color = E('input', { type: 'color', value: B.color || '#0a7b75', 'aria-label': 'Warna brand', style: { height: '42px', padding: '3px', cursor: 'pointer' } });
-  const market = E('select', { className: 'in' }, E('option', { value: 'id', text: 'Indonesia (Rupiah, bahasa Indonesia)', selected: B.market === 'id' }), E('option', { value: 'global', text: 'Luar negeri (USD, bahasa Inggris)', selected: B.market !== 'id' }));
+  const market = E('select', { className: 'in' }, E('option', { value: 'id', text: 'Indonesia (Rupiah, bahasa Indonesia)', selected: B.market === 'id' }), E('option', { value: 'global', text: 'Luar negeri (USD, bahasa Inggris)', selected: B.market !== 'id' && B.market !== 'my' }), E('option', { value: 'my', text: 'Malaysia (Rp10 jt, bahasa Inggris)', selected: B.market === 'my' }));
   const wa = E('input', { className: 'in', value: B.wa || '', placeholder: '62812xxxxxxx', inputMode: 'numeric', 'aria-label': 'Nomor WhatsApp admin klien' });
   const showName = E('input', { type: 'checkbox', checked: B.showName !== false });
   const file = E('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'aria-label': 'Logo klien' });

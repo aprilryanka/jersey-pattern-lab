@@ -15,16 +15,33 @@ $$('.js-wa').forEach(a => { a.href = `https://wa.me/${WA}?text=${encodeURICompon
 $$('.js-demo').forEach(a => { a.href = DEMO ? '/studio' : 'https://jpl-demo.vercel.app/studio'; });
 mountNav('license');
 
+const mk = (tag, cls, html) => Object.assign(document.createElement(tag), { className: cls || '', innerHTML: html || '' });
+const showPlans = (plans, btnText, msg) => $('.plans').replaceChildren(...plans.map((p, i) => {
+  const el = mk('div', 'plan' + (i ? ' pro lic-pro' : ''), `<h3>${p.name}</h3><div class="price">${p.price} <small>${p.note}</small></div><ul>${p.items.map(x => `<li>${x}</li>`).join('')}</ul>`);
+  const a = mk('a', 'btn lg' + (i ? ' primary' : ''), btnText);
+  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg(p))}`;
+  a.target = '_blank'; a.rel = 'noopener'; el.append(a); return el;
+}));
+
 // Pasar Indonesia (diatur admin di branding demo): halaman berbahasa Indonesia, harga Rupiah, bayar transfer + WhatsApp, bukan Gumroad.
 if (DEMO && BRAND.market === 'id') {
   localizeLicense();
-  const mk = (tag, cls, html) => Object.assign(document.createElement(tag), { className: cls || '', innerHTML: html || '' });
   document.body.classList.add('lic-id');
-  $('.plans').replaceChildren(...PRICING.id.plans.map((p, i) => {
-    const el = mk('div', 'plan' + (i ? ' pro lic-pro' : ''), `<h3>${p.name}</h3><div class="price">${p.price} <small>${p.note}</small></div><ul>${p.items.map(x => `<li>${x}</li>`).join('')}</ul>`);
-    const a = mk('a', 'btn lg' + (i ? ' primary' : ''), 'Pesan lewat WhatsApp');
-    a.href = `https://wa.me/${WA}?text=${encodeURIComponent('Halo, saya tertarik paket ' + p.name + ' (' + p.price + ') untuk JPL source code.')}`;
-    a.target = '_blank'; a.rel = 'noopener'; el.append(a); return el;
-  }));
+  showPlans(PRICING.id.plans, 'Pesan lewat WhatsApp', p => 'Halo, saya tertarik paket ' + p.name + ' (' + p.price + ') untuk JPL source code.');
   $('.lic-note').textContent = `Harga dalam Rupiah. ${PRICING.id.addon} Pembayaran lewat transfer bank, konfirmasi lewat WhatsApp. Hosting memakai akun Supabase dan Vercel Anda sendiri, jadi data dan biayanya Anda yang kontrol.`;
+}
+
+// Pasar Malaysia: halaman tetap berbahasa Inggris, satu paket Source Code berharga Rupiah, pesan lewat WhatsApp, bukan Gumroad.
+const MY_TXT = {
+  'Sign-up, free and Pro plans, project saving, payment proof upload and an admin dashboard to verify members. Running it as a public membership service needs the Pro license.': 'Sign-up, plans, project saving and an admin dashboard are in the source code. The license does not allow running it as a membership or subscription service for other parties.',
+  'Pay once on Gumroad. By purchasing you accept the license terms below.': 'Pay once, then confirm on WhatsApp. By purchasing you accept the license terms below.',
+  'The source package and setup guide download right after payment.': 'The source package and setup guide are sent once your payment is confirmed.',
+  'The license is non-exclusive and covers one business or brand. Basic is for your own use or your own company only. Pro also lets you run a membership service for your customers. With either license you may not resell, share or publish the source code, or sell it as a template or white-label product to others.': 'The license is non-exclusive and covers one business or brand, used by your own team. You may not resell, share or publish the source code, sell it as a template or white-label product, or run it as a subscription or SaaS service for others.',
+  'Checkout runs on Gumroad, which takes cards and PayPal and handles sales tax. The download link arrives right after payment.': 'The price is in Indonesian Rupiah. Message us on WhatsApp and we will arrange the payment with you before anything is sent.',
+};
+if (DEMO && BRAND.market === 'my') {
+  document.querySelectorAll('main *').forEach(el => { if (!el.children.length) { const k = el.textContent.trim(); if (MY_TXT[k]) el.textContent = MY_TXT[k]; } });
+  showPlans(PRICING.my.plans, 'Order on WhatsApp', p => 'Hi, I am interested in the ' + p.name + ' license (' + p.price + ') for JPL, from Malaysia.');
+  $('.plans').classList.add('single'); $('.plans .btn').classList.add('primary');
+  $('.lic-note').textContent = 'Price in Indonesian Rupiah (IDR). Orders and payment are arranged through WhatsApp. Hosting runs on your own Supabase and Vercel accounts, so you control the data and the cost.';
 }

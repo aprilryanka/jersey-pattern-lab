@@ -22,6 +22,7 @@
 
 .lic .pricing { text-align: center; }
 .lic .plan .btn { justify-self: stretch; }
+.lic .plans.single { grid-template-columns: minmax(0, 1fr); max-width: 430px; }
 .lic .plan.pro::after { content: "Most complete"; }
 .lic-note { margin: 18px auto 0; max-width: 60ch; font-size: 13px; color: var(--muted); }
 

@@ -33,7 +33,8 @@ export const GUMROAD_PRO = 'https://aprilryan.gumroad.com/l/jpl-pro';
 
 if (DEMO && typeof document !== 'undefined') document.documentElement.classList.add('demo');
 
-// Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'global' dalam USD (Gumroad).
+// Harga lisensi source code. Pasar 'id' dalam Rupiah (transfer + WhatsApp), pasar 'my' (Malaysia) dalam Rupiah dengan halaman berbahasa Inggris (WhatsApp),
+// pasar 'global' dalam USD (Gumroad).
 export const PRICING = {
   id: {
     addon: 'Tambahan opsional: request model 3D baru Rp500.000 per model.',
@@ -44,6 +45,13 @@ export const PRICING = {
       { name: 'Source Code + Pemasangan', price: 'Rp4.000.000', note: 'Rp3 jt + Rp1 jt', items: [
         'Semua isi paket Source Code', 'Pemasangan dan maintenance Rp1.000.000 (sekali bayar, opsional): kami bantu pasang Supabase, Vercel, dan domain', 'Bantuan teknis setelah pemasangan',
         'Aturan pemakaian sama: untuk tim sendiri, tanpa jual ulang, tanpa berlangganan'] },
+    ],
+  },
+  my: {
+    plans: [
+      { name: 'Source Code', price: 'Rp10.000.000', note: 'One-time', items: [
+        'Full source code of the web app', 'Written setup guide, you install it yourself', 'Rebrand freely: logo, colors, domain',
+        'For your own team or company only', 'No reselling or sharing of the source code', 'No subscription or membership service for third parties'] },
     ],
   },
   global: {
@@ -65,7 +73,7 @@ if (DEMO) {
     if (v && typeof v === 'object') BRAND.slug = slug; else v = await get('demo_brand');
     if (v && typeof v === 'object') {
       BRAND.name = String(v.name || '').slice(0, 60); BRAND.color = /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '';
-      BRAND.logo = /^data:image\//.test(v.logo || '') ? v.logo : ''; BRAND.market = v.market === 'id' ? 'id' : 'global';
+      BRAND.logo = /^data:image\//.test(v.logo || '') ? v.logo : ''; BRAND.market = v.market === 'id' || v.market === 'my' ? v.market : 'global';
       BRAND.showName = v.showName !== false; BRAND.wa = String(v.wa || '').replace(/\D/g, '').slice(0, 15);
     }
   } catch { /* pakai default */ }

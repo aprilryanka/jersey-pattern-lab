@@ -63,7 +63,7 @@ export function demoGate() {
   const plans = PRICING[BRAND.market].plans;
   const body = E('div', { className: 'gate' },
     E('p', { text: dt('Your design is ready. Downloading files is part of the source code license, so this demo stops here.', 'Desain Anda sudah siap. Unduh file adalah bagian dari lisensi source code, jadi demo berhenti di tahap ini.') }),
-    E('div', { className: 'gate-plans' }, plans.map(p => E('div', { className: 'gate-plan' }, E('b', { text: p.name }), E('span', { text: p.price }), E('small', { text: p.note })))),
+    E('div', { className: 'gate-plans', style: plans.length === 1 ? { gridTemplateColumns: '1fr' } : undefined }, plans.map(p => E('div', { className: 'gate-plan' }, E('b', { text: p.name }), E('span', { text: p.price }), E('small', { text: p.note })))),
     E('a', { className: 'btn primary lg', href: '/license#pricing', text: dt('See license pricing', 'Lihat harga lisensi') }));
   return modal(dt('Get the source code to download', 'Dapatkan source code untuk mengunduh'), body);
 }
