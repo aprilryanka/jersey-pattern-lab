@@ -5,6 +5,45 @@ import { panelPath } from './atlas.js';
 const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/**
+ * Posisi tampilan tiap panel (mm), terpisah dari posisinya di atlas UV. Di CLO3D potongan sering
+ * ditaruh mepet (panel samping mengapit depan, rib di bawah lengan), jadi panel yang terlalu dekat
+ * digeser ke kanan; rib ikut panel terdekatnya lalu turun bila menabrak. Area label ikut dihitung.
+ * Hanya tampilan: tekstur tetap dibaca dari posisi atlas asli.
+ */
+const GAP = 50, LAB = 260, RIBLAB = 35, MINW = 300; // MINW: lebar slot minimum (mm) agar label panel sempit muat
+function displayLayout(L) {
+  const half = p => (p.rib ? p.w : Math.max(p.w, MINW)) / 2, mid = p => (p.bb.minX + p.bb.maxX) / 2;
+  const box = (p, dx, dy) => ({ minX: mid(p) - half(p) + dx, maxX: mid(p) + half(p) + dx, minY: p.bb.minY + dy - (p.rib ? 0 : LAB), maxY: p.bb.maxY + dy + (p.rib ? RIBLAB : 0) });
+  const hit = (a, b) => a.minX < b.maxX + GAP && b.minX < a.maxX + GAP && a.minY < b.maxY + GAP / 2 && b.minY < a.maxY + GAP / 2;
+  const placed = [], body = L.panels.filter(p => !p.rib), ribs = L.panels.filter(p => p.rib);
+  for (const p of [...body].sort((a, b) => a.bb.minX - b.bb.minX)) {
+    let dx = 0, c;
+    for (let i = 0; i < 100 && (c = placed.find(q => hit(box(p, dx, 0), q))); i++) dx = c.maxX + GAP - (mid(p) - half(p));
+    p._dx = dx; p._dy = 0; placed.push(box(p, dx, 0));
+  }
+  const ctr = p => [(p.bb.minX + p.bb.maxX) / 2, (p.bb.minY + p.bb.maxY) / 2];
+  for (const p of ribs) {
+    const [x, y] = ctr(p);
+    const host = body.reduce((a, q) => { const d = Math.hypot(ctr(q)[0] - x, ctr(q)[1] - y); return !a || d < a.d ? { q, d } : a; }, null);
+    let dx = host ? host.q._dx : 0, dy = 0, c;
+    for (let i = 0; i < 100 && (c = placed.find(q => hit(box(p, dx, dy), q))); i++) dy = c.minY - GAP / 2 - RIBLAB - p.bb.maxY;
+    p._dx = dx; p._dy = dy; placed.push(box(p, dx, dy));
+  }
+  L._disp = {
+    minX: Math.min(...placed.map(b => b.minX)), maxX: Math.max(...placed.map(b => b.maxX)),
+    minY: Math.min(...placed.map(b => b.minY)), maxY: Math.max(...placed.map(b => b.maxY)),
+  };
+}
+
+/** Pecah label menjadi beberapa baris supaya tidak melebihi lebar maxW (px). */
+function wrap(ctx, text, maxW) {
+  const out = []; let line = '';
+  for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (line && ctx.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; }
+  if (line) out.push(line);
+  return out;
+}
+
 export class Editor2D {
   constructor(canvas, { getLayout, getAtlas, getState, onLayerChange, onSelect, onPanelClick, getUnits }) {
     Object.assign(this, { canvas, getLayout, getAtlas, getState, onLayerChange, onSelect, onPanelClick, getUnits });
@@ -35,9 +74,10 @@ export class Editor2D {
   get W() { return this.canvas.width / (devicePixelRatio || 1); }
   get H() { return this.canvas.height / (devicePixelRatio || 1); }
   fit(instant) {
-    const L = this.getLayout(); if (!L || !this.W) return;
-    const k = Math.max(.05, Math.min((this.W - 40) / L.Wmm, (this.H - 90) / L.Hmm));
-    const t = { k, ox: (this.W - L.Wmm * k) / 2, oy: (this.H - L.Hmm * k) / 2 - 6 };
+    const L = this.lay(); if (!L || !this.W) return;
+    const B = L._disp, bw = B.maxX - B.minX, bh = B.maxY - B.minY;
+    const k = Math.max(.05, Math.min((this.W - 40) / bw, (this.H - 40) / bh));
+    const t = { k, ox: (this.W - bw * k) / 2 - (B.minX - L.uMin) * k, oy: (this.H - bh * k) / 2 - (L.vTop - B.maxY) * k };
     if (instant) { this.V = t; this.goal = null; } else this.goal = t;
     this.fitted = true; this.invalidate();
   }
@@ -51,11 +91,19 @@ export class Editor2D {
   zoomBy(f) { this.zoomTo((this.goal?.k ?? this.V.k) * f, this.W / 2, this.H / 2); }
   get zoomPct() { return Math.round((this.goal?.k ?? this.V.k) / .3 * 100); }
 
-  // atlas mm → layar
+  /** Layout dengan posisi tampilan panel (dihitung ulang bila model berganti). */
+  lay() { const L = this.getLayout(); if (L && !L._disp) displayLayout(L); return L; }
+
+  // mm tampilan → layar
   X(x) { return this.V.ox + (x - this.getLayout().uMin) * this.V.k; }
   Y(y) { return this.V.oy + (this.getLayout().vTop - y) * this.V.k; }
   wx(sx) { return (sx - this.V.ox) / this.V.k + this.getLayout().uMin; }
   wy(sy) { return this.getLayout().vTop - (sy - this.V.oy) / this.V.k; }
+  // koordinat atlas panel p → layar, dan sebaliknya (memakai geseran tampilan panel)
+  PX(p, x) { return this.X(x + p._dx); }
+  PY(p, y) { return this.Y(y + p._dy); }
+  pwx(p, sx) { return this.wx(sx) - p._dx; }
+  pwy(p, sy) { return this.wy(sy) - p._dy; }
 
   _tick() {
     requestAnimationFrame(this._tick);
@@ -72,7 +120,7 @@ export class Editor2D {
   cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
   draw() {
-    const L = this.getLayout(), ctx = this.canvas.getContext('2d'), d = devicePixelRatio || 1, W = this.W, H = this.H;
+    const L = this.lay(), ctx = this.canvas.getContext('2d'), d = devicePixelRatio || 1, W = this.W, H = this.H;
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.fillStyle = this.cssv('--stage'); ctx.fillRect(0, 0, W, H);
     if (!L) return;
     const atlas = this.getAtlas(), S = this.getState();
@@ -85,29 +133,25 @@ export class Editor2D {
     const inch = this.getUnits && this.getUnits() === 'in';
     ctx.imageSmoothingQuality = 'high';
     for (const p of L.panels) {
-      panelPath(ctx, p, x => this.X(x), y => this.Y(y));
-      if (atlas) { ctx.save(); ctx.clip(); ctx.drawImage(atlas, this.X(L.uMin), this.Y(L.vTop), L.Wmm * this.V.k, L.Hmm * this.V.k); ctx.restore(); }
+      panelPath(ctx, p, x => this.PX(p, x), y => this.PY(p, y));
+      if (atlas) { ctx.save(); ctx.clip(); ctx.drawImage(atlas, this.PX(p, L.uMin), this.PY(p, L.vTop), L.Wmm * this.V.k, L.Hmm * this.V.k); ctx.restore(); }
       const selP = this.selPanel === p.id;
       ctx.strokeStyle = selP ? acc : ink; ctx.lineWidth = selP ? 2.4 : 1.3; ctx.stroke();
       if (!p.rib) {
         ctx.setLineDash([5, 4]); ctx.globalAlpha = .35; ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath();
-        const cx = this.X((p.bb.minX + p.bb.maxX) / 2); ctx.moveTo(cx, this.Y(p.bb.maxY) + 8); ctx.lineTo(cx, this.Y(p.bb.minY) - 8); ctx.stroke();
+        const cx = this.PX(p, (p.bb.minX + p.bb.maxX) / 2); ctx.moveTo(cx, this.PY(p, p.bb.maxY) + 8); ctx.lineTo(cx, this.PY(p, p.bb.minY) - 8); ctx.stroke();
         ctx.setLineDash([]); ctx.globalAlpha = 1;
       }
       ctx.fillStyle = lab; ctx.textAlign = 'center';
-      const cx = this.X((p.bb.minX + p.bb.maxX) / 2);
+      const cx = this.PX(p, (p.bb.minX + p.bb.maxX) / 2), maxW = Math.max(70, (Math.max(p.w, MINW) + GAP * .6) * this.V.k);
       const dim = inch ? `${fmt(p.w / 25.4)} × ${fmt(p.h / 25.4)} in` : `${fmt(p.w / 10)} × ${fmt(p.h / 10)} cm`;
       if (p.rib) {
-        ctx.font = `500 10px ${mono}`;
-        // label rib bergantian kiri/kanan agar tidak bertumpuk
-        const left = p.bb.maxX < (L.uMin + L.Wmm / 2) && L.panels.some(q => q.rib && q !== p && Math.abs(q.bb.minY - p.bb.minY) < 5 && q.bb.minX > p.bb.maxX && q.bb.minX - p.bb.maxX < 120);
-        const right = L.panels.some(q => q.rib && q !== p && Math.abs(q.bb.minY - p.bb.minY) < 5 && q.bb.maxX < p.bb.minX && p.bb.minX - q.bb.maxX < 120);
-        if (left) { ctx.textAlign = 'right'; ctx.fillText(p.label, this.X(p.bb.maxX), this.Y(p.bb.maxY) - 7); }
-        else if (right) { ctx.textAlign = 'left'; ctx.fillText(p.label, this.X(p.bb.minX), this.Y(p.bb.maxY) - 7); }
-        else ctx.fillText(p.label, cx, this.Y(p.bb.maxY) - 7);
+        ctx.font = `500 10px ${mono}`; ctx.fillText(p.label, cx, this.PY(p, p.bb.maxY) - 7);
       } else {
-        ctx.font = `600 13px ${disp}`; ctx.fillText(p.label.toUpperCase(), cx, this.Y(p.bb.minY) + 19);
-        ctx.font = `400 11px ${mono}`; ctx.fillText(dim, cx, this.Y(p.bb.minY) + 34);
+        // label panel sempit dipecah jadi beberapa baris supaya tidak menimpa panel sebelahnya
+        ctx.font = `600 13px ${disp}`; const lines = wrap(ctx, p.label.toUpperCase(), maxW); let y = this.PY(p, p.bb.minY) + 19;
+        for (const ln of lines) { ctx.fillText(ln, cx, y); y += 15; }
+        ctx.font = `400 11px ${mono}`; ctx.fillText(dim, cx, y);
       }
     }
     // seleksi layer
@@ -133,7 +177,7 @@ export class Editor2D {
     const pad = 4, w = Ly._w / 2 + pad, h = Ly._h / 2 + pad, a = (Ly.rot || 0) * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
     return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => {
       const lx = Ly.lx + x * co - y * si, ly = Ly.ly + x * si + y * co;
-      return [this.X(p.bb.minX + lx), this.Y(p.bb.maxY - ly)];
+      return [this.PX(p, p.bb.minX + lx), this.PY(p, p.bb.maxY - ly)];
     });
   }
 
@@ -142,7 +186,7 @@ export class Editor2D {
     for (let i = S.layers.length - 1; i >= 0; i--) {
       const Ly = S.layers[i], p = L.byId[Ly.panel]; if (!p || !Ly._w) continue;
       if (Ly.id === this.sel) { const hd = this.layerCorners(Ly, p)[2]; if (Math.hypot(sx - hd[0], sy - hd[1]) < 11) return { Ly, resize: true }; }
-      const a = -(Ly.rot || 0) * Math.PI / 180, dx = this.wx(sx) - (p.bb.minX + Ly.lx), dy = (p.bb.maxY - this.wy(sy)) - Ly.ly;
+      const a = -(Ly.rot || 0) * Math.PI / 180, dx = this.pwx(p, sx) - (p.bb.minX + Ly.lx), dy = (p.bb.maxY - this.pwy(p, sy)) - Ly.ly;
       const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
       if (Math.abs(lx) <= Ly._w / 2 + 5 && Math.abs(ly) <= Ly._h / 2 + 5) return { Ly };
     }
@@ -151,7 +195,7 @@ export class Editor2D {
   hitPanel(sx, sy) {
     const L = this.getLayout(), ctx = this.canvas.getContext('2d'), d = devicePixelRatio || 1;
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    for (const p of L.panels) { panelPath(ctx, p, x => this.X(x), y => this.Y(y)); if (ctx.isPointInPath(sx * d, sy * d)) return p; }
+    for (const p of L.panels) { panelPath(ctx, p, x => this.PX(p, x), y => this.PY(p, y)); if (ctx.isPointInPath(sx * d, sy * d)) return p; }
     return null;
   }
 
@@ -168,8 +212,8 @@ export class Editor2D {
     if (hit) {
       const p = this.getLayout().byId[hit.Ly.panel];
       this.sel = hit.Ly.id; this.onSelect && this.onSelect(hit.Ly.id);
-      if (hit.resize) this.drag = { t: 'resize', Ly: hit.Ly, p, d0: Math.hypot(this.wx(sx) - (p.bb.minX + hit.Ly.lx), this.wy(sy) - (p.bb.maxY - hit.Ly.ly)), v0: hit.Ly.type === 'image' ? hit.Ly.w : hit.Ly.size };
-      else this.drag = { t: 'layer', Ly: hit.Ly, p, dx: this.wx(sx) - (p.bb.minX + hit.Ly.lx), dy: this.wy(sy) - (p.bb.maxY - hit.Ly.ly) };
+      if (hit.resize) this.drag = { t: 'resize', Ly: hit.Ly, p, d0: Math.hypot(this.pwx(p, sx) - (p.bb.minX + hit.Ly.lx), this.pwy(p, sy) - (p.bb.maxY - hit.Ly.ly)), v0: hit.Ly.type === 'image' ? hit.Ly.w : hit.Ly.size };
+      else this.drag = { t: 'layer', Ly: hit.Ly, p, dx: this.pwx(p, sx) - (p.bb.minX + hit.Ly.lx), dy: this.pwy(p, sy) - (p.bb.maxY - hit.Ly.ly) };
     } else {
       this.drag = { t: 'pan', sx, sy, ox: this.V.ox, oy: this.V.oy, moved: false };
     }
@@ -192,10 +236,10 @@ export class Editor2D {
       this.goal = null; this.V.ox = D.ox + sx - D.sx; this.V.oy = D.oy + sy - D.sy; D.moved = D.moved || Math.hypot(sx - D.sx, sy - D.sy) > 4; this.invalidate();
     } else if (D.t === 'layer') {
       const { Ly, p } = D;
-      Ly.lx = clamp(this.wx(sx) - D.dx - p.bb.minX, 0, p.w); Ly.ly = clamp(p.bb.maxY - (this.wy(sy) - D.dy), 0, p.h);
+      Ly.lx = clamp(this.pwx(p, sx) - D.dx - p.bb.minX, 0, p.w); Ly.ly = clamp(p.bb.maxY - (this.pwy(p, sy) - D.dy), 0, p.h);
       this.onLayerChange && this.onLayerChange(Ly);
     } else if (D.t === 'resize') {
-      const { Ly, p } = D, d1 = Math.hypot(this.wx(sx) - (p.bb.minX + Ly.lx), this.wy(sy) - (p.bb.maxY - Ly.ly));
+      const { Ly, p } = D, d1 = Math.hypot(this.pwx(p, sx) - (p.bb.minX + Ly.lx), this.pwy(p, sy) - (p.bb.maxY - Ly.ly));
       const v = clamp(D.v0 * d1 / Math.max(1, D.d0), 8, 900);
       if (Ly.type === 'image') Ly.w = Math.round(v); else Ly.size = Math.round(v);
       this.onLayerChange && this.onLayerChange(Ly);
