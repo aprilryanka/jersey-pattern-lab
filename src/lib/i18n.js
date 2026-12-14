@@ -458,6 +458,11 @@ const PANELS = {
   'Rib leher': 'Neck rib', 'Rib leher belakang': 'Back neck rib', 'Rib V kanan': 'Right V rib', 'Rib V kiri': 'Left V rib',
   'Rib belakang': 'Back rib', 'Rib depan': 'Front rib', 'Rib depan kanan': 'Right front rib', 'Rib depan kiri': 'Left front rib',
   'Kerah': 'Collar', 'Manset': 'Cuff',
+  'Rib belakang kanan': 'Right back rib', 'Rib belakang kiri': 'Left back rib', 'Rib leher depan': 'Front neck rib',
+  'Rib lengan kanan': 'Right cuff rib', 'Rib lengan kiri': 'Left cuff rib',
+  'Samping kanan atas': 'Upper right side panel', 'Samping kanan bawah': 'Lower right side panel',
+  'Samping kiri atas': 'Upper left side panel', 'Samping kiri bawah': 'Lower left side panel',
+  'Sisi lengan kanan': 'Right sleeve side', 'Sisi lengan kiri': 'Left sleeve side',
 };
 export function panelLabel(s) {
   if (!isEn || !s) return s;

@@ -79,11 +79,17 @@ export function matchPanels(panels, meshInfo) {
   const body = res.filter(p => Math.min(p.bb.maxX - p.bb.minX, p.bb.maxY - p.bb.minY) > 40);
   const byArea = [...body].sort((a, b) => b.area - a.area);
   // badan = semua panel non-rib yang mesh-nya dekat tengah (mendukung pola yang dipecah jadi banyak panel)
-  const torsoC = body.filter(p => p.mesh >= 0 && Math.abs(meshInfo[p.mesh].center.x) <= .12);
+  // potongan kecil (mis. rib leher 17 × 5 cm) bukan badan walau letaknya di tengah
+  const torsoC = body.filter(p => p.mesh >= 0 && Math.abs(meshInfo[p.mesh].center.x) <= .12 && p.area >= byArea[0].area * .25);
   const torso = torsoC.length >= 2 ? torsoC : byArea.slice(0, 2);
   for (const p of res) {
     const w = p.bb.maxX - p.bb.minX, h = p.bb.maxY - p.bb.minY, c = p.mesh >= 0 ? meshInfo[p.mesh].center : { x: 0, z: 0 };
-    if (Math.min(w, h) <= 60 && Math.max(w, h) / Math.max(1, Math.min(w, h)) >= 4) { p.role = 'rib'; p.label = 'Rib ' + (c.z >= 0 ? 'depan' : 'belakang') + (Math.abs(c.x) > .02 ? (c.x > 0 ? ' kiri' : ' kanan') : ''); }
+    if (Math.min(w, h) <= 60 && Math.max(w, h) / Math.max(1, Math.min(w, h)) >= 3.5) {
+      p.role = 'rib';
+      if (Math.abs(c.x) > .12) p.label = 'Rib lengan ' + (c.x > 0 ? 'kiri' : 'kanan'); // manset di ujung lengan
+      else if (c.y > .15) p.label = 'Rib leher ' + (c.z >= 0 ? 'depan' : 'belakang');
+      else p.label = 'Rib ' + (c.z >= 0 ? 'depan' : 'belakang') + (Math.abs(c.x) > .02 ? (c.x > 0 ? ' kiri' : ' kanan') : '');
+    }
     else if (torso.includes(p)) { p.role = c.z >= 0 ? 'front' : 'back'; p.label = p.role === 'front' ? 'Depan' : 'Belakang'; }
     else if (Math.abs(c.x) > .12) { p.role = 'sleeve'; p.label = 'Lengan ' + (c.x > 0 ? 'kiri' : 'kanan'); }
     else { p.role = 'other'; p.label = p.piece; }
@@ -91,6 +97,9 @@ export function matchPanels(panels, meshInfo) {
   // pastikan satu depan & satu belakang
   for (const r of ['front', 'back']) { const g = torso.filter(p => p.role === r); if (g.length > 1) g.forEach((p, i) => { p.label = (r === 'front' ? 'Depan ' : 'Belakang ') + (i + 1); }); }
   if (torso.length === 2 && torso[0].role === torso[1].role) { torso[1].role = torso[0].role === 'front' ? 'back' : 'front'; torso[1].label = torso[1].role === 'front' ? 'Depan' : 'Belakang'; }
+  // label kembar (mis. beberapa potongan lengan) diberi nomor supaya bisa dibedakan di Studio
+  const dup = {}; for (const p of res) dup[p.label] = (dup[p.label] || 0) + 1;
+  const nth = {}; for (const p of res) if (dup[p.label] > 1) { nth[p.label] = (nth[p.label] || 0) + 1; p.label += ' ' + nth[p.label]; }
   const used = {};
   for (const p of res) { const base = { front: 'front', back: 'back', sleeve: 'sleeve', rib: 'rib', other: 'panel' }[p.role]; used[base] = (used[base] || 0) + 1; p.id = base + used[base]; }
   return res;
