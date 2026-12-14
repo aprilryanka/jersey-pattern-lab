@@ -13,6 +13,7 @@ import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb, drawBasic } fro
 import { initAdvanced } from '../studio/advanced.js';
 import { layoutModel, renderAtlas, renderLayers, FONTS, setImageReadyHandler } from '../studio/atlas.js';
 import { Viewer3D } from '../studio/viewer3d.js';
+import { MOTIONS, motionById, videoType } from '../studio/motion.js';
 import { Editor2D } from '../studio/editor2d.js';
 import { exportPattern, exportSewingSVG, exportSewingPNG } from '../studio/exporter.js';
 import { startTour, tourSeen } from '../studio/tour.js';
@@ -196,7 +197,16 @@ $$('[data-unit]').forEach(b => b.onclick = () => { units = b.dataset.unit; $$('[
 $$('[data-cam]').forEach(b => b.onclick = () => { viewer.setView(b.dataset.cam); $$('[data-cam]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 // Grab: seret kiri = geser model (bukan putar). Klik kanan / seret dua jari juga menggeser.
 $('#grab').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); viewer.setGrab(on); };
-$('#spin').onclick = e => { viewer.controls.autoRotate = !viewer.controls.autoRotate; e.currentTarget.setAttribute('aria-pressed', String(viewer.controls.autoRotate)); };
+$('#spin').onclick = e => { viewer.stopMotion(); viewer.controls.autoRotate = !viewer.controls.autoRotate; e.currentTarget.setAttribute('aria-pressed', String(viewer.controls.autoRotate)); };
+// template scene motion: dipilih dari menu, berulang di pratinjau; seret model untuk berhenti
+MOTIONS.forEach(m => $('#motionSel').append(E('option', { value: m.id, text: m.label })));
+$('#motionSel').onchange = e => {
+  const id = e.target.value;
+  if (!id) return viewer.stopMotion();
+  $('#spin').setAttribute('aria-pressed', 'false'); $$('[data-cam]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  viewer.playMotion(id);
+};
+viewer.onMotionEnd = () => { $('#motionSel').value = ''; };
 $('#modelSel').onchange = e => useModel(models[+e.target.value]);
 
 /* ---------------- kategori generator: Basic, Advanced, Tie-dye, Strip, Fauna ---------------- */
@@ -716,6 +726,11 @@ $('#btnExport').onclick = () => {
   const tView = E('select', { className: 'in' }, [['current', 'Sudut saat ini'], ['front', 'Depan'], ['back', 'Belakang'], ['three', 'Depan · belakang · samping']].map(([v, t]) => E('option', { value: v, text: t })));
   const tSize = E('select', { className: 'in' }, [[1080, '1080 px'], [2048, '2048 px'], [4096, '4096 px']].map(([v, t]) => E('option', { value: v, text: t, selected: v === 2048 })));
   const bShot = E('button', { className: 'btn primary', text: 'Unduh snapshot 3D' });
+  const vt = videoType();
+  const mTpl = E('select', { className: 'in' }, MOTIONS.map(x => E('option', { value: x.id, text: x.label, selected: x.id === ($('#motionSel').value || 'showcase') })));
+  const mRatio = E('select', { className: 'in' }, [['1080x1080', '1:1 · 1080 × 1080'], ['1080x1920', '9:16 · 1080 × 1920 (Reels/TikTok)'], ['1920x1080', '16:9 · 1920 × 1080']].map(([v, t]) => E('option', { value: v, text: t })));
+  const mDur = E('select', { className: 'in' }, [[0, 'Bawaan template'], [6, '6 detik'], [10, '10 detik'], [15, '15 detik']].map(([v, t]) => E('option', { value: v, text: t })));
+  const bVid = E('button', { className: 'btn primary', text: 'Rekam video motion', disabled: !vt });
   const body = E('div', { className: 'xgrid' },
     E('div', { className: 'xcard' }, E('h4', { text: 'Pattern' }), E('p', { text: S.mode === 'advanced' ? 'Tile pattern Advanced yang bisa diulang tanpa sambungan.' : 'Motif Basic area 60 × 60 cm.' }),
       E('label', { className: 'field' }, 'Ukuran', pSize), E('label', { className: 'field' }, 'Format', pFmt), bPat,
@@ -723,7 +738,9 @@ $('#btnExport').onclick = () => {
     E('div', { className: 'xcard' }, E('h4', { text: 'Pola jahit' }), E('p', { text: `Semua ${L?.panels.length || ''} panel ukuran ${model?.size_label || 'M'} dengan desain, garis potong, dan arah serat. Cetak 100% tanpa "fit to page".` }),
       E('label', { className: 'field' }, 'Format', sFmt), E('label', { className: 'field' }, 'Resolusi gambar', sDpi), bSew),
     E('div', { className: 'xcard' }, E('h4', { text: 'Snapshot 3D' }), E('p', { text: `Latar mengikuti pengaturan Tampilan (${S.bg.mode === 'transparent' ? 'transparan' : S.bg.mode === 'solid' ? 'polos' : 'studio'}).` }),
-      E('label', { className: 'field' }, 'Sudut', tView), E('label', { className: 'field' }, 'Ukuran', tSize), bShot));
+      E('label', { className: 'field' }, 'Sudut', tView), E('label', { className: 'field' }, 'Ukuran', tSize), bShot),
+    E('div', { className: 'xcard' }, E('h4', { text: 'Video motion' }), E('p', { text: vt ? `Rekam template scene 3D ke ${vt.ext.toUpperCase()}. Proses berjalan sesuai durasi video, biarkan tab tetap terbuka.` : 'Browser ini belum mendukung perekaman video. Coba Chrome, Edge, atau Safari terbaru.' }),
+      E('label', { className: 'field' }, 'Template', mTpl), E('label', { className: 'field' }, 'Rasio', mRatio), E('label', { className: 'field' }, 'Durasi', mDur), bVid));
   const m = modal('Export', body, { wide: true });
   bPat.onclick = async () => {
     m.close();
@@ -749,6 +766,15 @@ $('#btnExport').onclick = () => {
     flushTexture();
     const c = await withProgress('Merender snapshot 3D', async set => { set(.4); return viewer.snapshot({ width: size, height: size, bg: S.bg, views }); });
     c.toBlob(b => download(b, `jpl-3d-${v}-${size}px.png`), 'image/png');
+  };
+  bVid.onclick = async () => {
+    m.close();
+    const [w, h] = mRatio.value.split('x').map(Number), id = mTpl.value, seconds = +mDur.value || motionById(id).dur;
+    flushTexture();
+    try {
+      const blob = await withProgress(`Merekam video ${seconds} detik`, set => viewer.recordMotion({ id, width: w, height: h, seconds, bg: S.bg, type: vt, progress: p => set(p) }));
+      download(blob, `jpl-motion-${id}-${w}x${h}.${vt.ext}`);
+    } catch (e) { toast(e.message || 'Export gagal'); }
   };
 };
 
