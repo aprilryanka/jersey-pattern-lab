@@ -142,17 +142,32 @@ export class Editor2D {
         const cx = this.PX(p, (p.bb.minX + p.bb.maxX) / 2); ctx.moveTo(cx, this.PY(p, p.bb.maxY) + 8); ctx.lineTo(cx, this.PY(p, p.bb.minY) - 8); ctx.stroke();
         ctx.setLineDash([]); ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = lab; ctx.textAlign = 'center';
-      const cx = this.PX(p, (p.bb.minX + p.bb.maxX) / 2), maxW = Math.max(70, (Math.max(p.w, MINW) + GAP * .6) * this.V.k);
+    }
+    // Label diatur di ruang layar: ukurannya tetap saat zoom, jadi saat zoom-out label bisa menabrak
+    // label/panel lain. Panel besar didahulukan; label yang menabrak tidak digambar (muncul lagi saat zoom-in).
+    const scr = p => ({ x0: this.PX(p, p.bb.minX), x1: this.PX(p, p.bb.maxX), y0: this.PY(p, p.bb.maxY), y1: this.PY(p, p.bb.minY) });
+    const taken = L.panels.map(p => ({ ...scr(p), p }));
+    const free = (r, own) => !taken.some(t => t.p !== own && r.x0 < t.x1 && t.x0 < r.x1 && r.y0 < t.y1 && t.y0 < r.y1);
+    ctx.fillStyle = lab; ctx.textAlign = 'center';
+    for (const p of [...L.panels].sort((a, b) => b.w * b.h - a.w * a.h)) {
+      const cx = this.PX(p, (p.bb.minX + p.bb.maxX) / 2), maxW = Math.max(70, (p.w + GAP) * this.V.k);
       const dim = inch ? `${fmt(p.w / 25.4)} × ${fmt(p.h / 25.4)} in` : `${fmt(p.w / 10)} × ${fmt(p.h / 10)} cm`;
       if (p.rib) {
-        ctx.font = `500 10px ${mono}`; ctx.fillText(p.label, cx, this.PY(p, p.bb.maxY) - 7);
-      } else {
-        // label panel sempit dipecah jadi beberapa baris supaya tidak menimpa panel sebelahnya
-        ctx.font = `600 13px ${disp}`; const lines = wrap(ctx, p.label.toUpperCase(), maxW); let y = this.PY(p, p.bb.minY) + 19;
-        for (const ln of lines) { ctx.fillText(ln, cx, y); y += 15; }
-        ctx.font = `400 11px ${mono}`; ctx.fillText(dim, cx, y);
+        ctx.font = `500 10px ${mono}`; const w = ctx.measureText(p.label).width, y = this.PY(p, p.bb.maxY) - 7;
+        const r = { x0: cx - w / 2 - 3, x1: cx + w / 2 + 3, y0: y - 10, y1: y + 2, p };
+        if (free(r, p)) { ctx.fillText(p.label, cx, y); taken.push(r); }
+        continue;
       }
+      // label panel sempit dipecah jadi beberapa baris
+      ctx.font = `600 13px ${disp}`; const lines = wrap(ctx, p.label.toUpperCase(), maxW);
+      let w = Math.max(...lines.map(l => ctx.measureText(l).width));
+      ctx.font = `400 11px ${mono}`; w = Math.max(w, ctx.measureText(dim).width);
+      const top = this.PY(p, p.bb.minY) + 7, r = { x0: cx - w / 2 - 3, x1: cx + w / 2 + 3, y0: top, y1: top + lines.length * 15 + 16, p };
+      if (!free(r, p)) continue;
+      taken.push(r);
+      ctx.font = `600 13px ${disp}`; let y = top + 12;
+      for (const ln of lines) { ctx.fillText(ln, cx, y); y += 15; }
+      ctx.font = `400 11px ${mono}`; ctx.fillText(dim, cx, y);
     }
     // seleksi layer
     const Ly = S.layers.find(l => l.id === this.sel);
