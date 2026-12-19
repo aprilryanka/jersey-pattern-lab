@@ -12,7 +12,7 @@ create table if not exists private.settings (
   value text not null
 );
 insert into private.settings(key, value)
-values ('bundle_sync_key', encode(gen_random_bytes(24), 'hex'))
+values ('bundle_sync_key', encode(extensions.gen_random_bytes(24), 'hex'))
 on conflict (key) do nothing;
 
 create table if not exists public.bundle_emails (
