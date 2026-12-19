@@ -30,7 +30,7 @@ const setK = (id, val, sub) => { const k = $(id); k.querySelector('b').textConte
   sb.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', me.user.id)
     .then(({ count }) => setK('#kProj', String(count ?? 0)));
 
-  // Bonus Jerseypreneur: hanya tampil untuk akun baru dari web member yang belum klaim.
+  // Bonus Jerseypreneur: hanya tampil untuk email pembeli paket bundling (tabel bundle_emails) yang belum klaim.
   sb.rpc('pro_claim_status').then(({ data }) => {
     if (!data || !data.eligible || data.claimed) return;
     $('#proBonus').hidden = false;
