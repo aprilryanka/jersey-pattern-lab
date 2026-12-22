@@ -51,6 +51,8 @@ function edit(row) {
   const market = E('select', { className: 'in' }, E('option', { value: 'id', text: 'Indonesia (Rupiah, bahasa Indonesia)', selected: B.market === 'id' }), E('option', { value: 'global', text: 'Luar negeri (USD, bahasa Inggris)', selected: B.market !== 'id' && B.market !== 'my' }), E('option', { value: 'my', text: 'Malaysia (RM, bahasa Inggris)', selected: B.market === 'my' }));
   const wa = E('input', { className: 'in', value: B.wa || '', placeholder: '62812xxxxxxx', inputMode: 'numeric', 'aria-label': 'Nomor WhatsApp admin klien' });
   const showName = E('input', { type: 'checkbox', checked: B.showName !== false });
+  const price = E('input', { className: 'in', value: B.price || '', placeholder: 'kosongkan = harga standar', inputMode: 'numeric', 'aria-label': 'Harga source code khusus' });
+  const install = E('input', { className: 'in', value: B.install || '', placeholder: 'kosongkan = harga standar', inputMode: 'numeric', 'aria-label': 'Biaya pemasangan khusus' });
   const file = E('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'aria-label': 'Logo klien' });
   const pv = E('img', { alt: 'Pratinjau logo', style: { maxHeight: '48px', maxWidth: '200px', display: logo ? 'block' : 'none', background: 'var(--panel-2)', padding: '6px', borderRadius: '8px' }, src: logo || undefined });
   const clear = E('button', { className: 'btn sm', type: 'button', text: 'Hapus logo', hidden: !logo });
@@ -63,7 +65,7 @@ function edit(row) {
     if (isNew && !/^[a-z0-9-]{2,40}$/.test(s)) return toast('Slug 2-40 karakter: huruf kecil, angka, tanda minus');
     if (isNew && ['studio', 'license', 'login', 'billing', 'admin', 'akun', 'settings', 'tamu', 'demo-admin', 'index'].includes(s)) return toast('Slug itu dipakai halaman lain');
     save.disabled = true;
-    const value = { name: name.value.trim().slice(0, 60), logo, color: color.value, market: market.value, showName: showName.checked, wa: wa.value.replace(/\D/g, '').slice(0, 15) };
+    const value = { name: name.value.trim().slice(0, 60), logo, color: color.value, market: market.value, showName: showName.checked, wa: wa.value.replace(/\D/g, '').slice(0, 15), price: Number(price.value.replace(/\D/g, '')) || 0, install: Number(install.value.replace(/\D/g, '')) || 0 };
     const { error } = await sb.rpc('demo_brand_save', { p_key: pass, p_slug: isNew ? s : row.slug, p_value: value });
     save.disabled = false;
     if (error) return toast('Gagal: ' + error.message);
@@ -85,7 +87,9 @@ function edit(row) {
       E('label', { className: 'field' }, 'Pasar klien', market),
       E('label', { className: 'field' }, 'WhatsApp admin klien (isi awal untuk tombol cetak)', wa),
       E('label', { className: 'field' }, 'Logo (PNG transparan paling bagus)', file, pv, clear),
-      E('label', { className: 'field' }, 'Tampilkan nama di samping logo', showName)),
+      E('label', { className: 'field' }, 'Tampilkan nama di samping logo', showName),
+      E('label', { className: 'field' }, 'Harga source code khusus (Rupiah/RM, angka saja)', price),
+      E('label', { className: 'field' }, 'Biaya pemasangan khusus (Rupiah/RM, angka saja)', install)),
     E('div', { className: 'acts' }, save, E('button', { className: 'btn', type: 'button', text: 'Batal', on: { click: list } }), del)));
 }
 

@@ -68,7 +68,7 @@ export const PRICING = {
 
 // Branding demo. Default: JPL asli. Gagal baca / lambat > 2,5 dtk = pakai default, demo tidak boleh macet.
 // slug = klien yang record-nya ditemukan (demo klien: default Acid, logo apparel, sponsor, tombol cetak ke nomor admin klien).
-export const BRAND = { slug: '', name: '', logo: '', color: '', market: 'global', showName: true, wa: '' };
+export const BRAND = { slug: '', name: '', logo: '', color: '', market: 'global', showName: true, wa: '', price: 0, install: 0 };
 if (DEMO) {
   const get = async key => { const r = await Promise.race([sb.from('settings').select('value').eq('key', key).maybeSingle(), new Promise(res => setTimeout(res, 2500))]); return r && r.data && r.data.value; };
   try {
@@ -79,8 +79,27 @@ if (DEMO) {
       BRAND.name = String(v.name || '').slice(0, 60); BRAND.color = /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '';
       BRAND.logo = /^data:image\//.test(v.logo || '') ? v.logo : ''; BRAND.market = v.market === 'id' || v.market === 'my' ? v.market : 'global';
       BRAND.showName = v.showName !== false; BRAND.wa = String(v.wa || '').replace(/\D/g, '').slice(0, 15);
+      // Harga khusus per klien (opsional, dalam mata uang pasarnya): source code dan biaya pemasangan.
+      const num = x => { const n = Math.round(Number(x)); return Number.isFinite(n) && n > 0 ? n : 0; };
+      BRAND.price = num(v.price); BRAND.install = num(v.install);
     }
   } catch { /* pakai default */ }
+}
+/** Paket lisensi untuk pasar 'id' / 'my', memakai harga khusus klien bila admin mengisinya. */
+export function plansFor(market) {
+  const base = PRICING[market];
+  if (!base || !(BRAND.price || BRAND.install) || market === 'global') return base;
+  const id = market === 'id';
+  const def = id ? { price: 3000000, install: 1000000 } : { price: 2300, install: 230 };
+  const price = BRAND.price || def.price, install = BRAND.install || def.install;
+  const money = n => (id ? 'Rp' + n.toLocaleString('id-ID') : 'RM' + n.toLocaleString('en-US'));
+  const short = n => (id && n >= 1e6 && n % 1e5 === 0 ? 'Rp' + (n / 1e6).toLocaleString('id-ID') + ' jt' : money(n));
+  const swapInstall = t => t.replace(money(def.install), money(install));
+  const [src, inst] = base.plans;
+  return { ...base, plans: [
+    { ...src, price: money(price) },
+    { ...inst, price: money(price + install), note: short(price) + ' + ' + short(install), items: inst.items.map(swapInstall) },
+  ] };
 }
 export const BRAND_NAME = BRAND.name || 'Jersey Pattern Lab';
 /** Teks sesuai pasar demo: dt(inggris, indonesia). */

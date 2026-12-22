@@ -3,7 +3,7 @@ import '../styles/landing.css';
 import '../styles/license.css';
 import { mountNav, JPL_LOGO } from '../lib/nav.js';
 import { $, $$ } from '../lib/ui.js';
-import { DEMO, BRAND, PRICING } from '../lib/demo.js';
+import { DEMO, BRAND, PRICING, plansFor } from '../lib/demo.js';
 import { localizeLicense } from '../lib/license-id.js';
 
 const WA = '6289634547665';
@@ -27,7 +27,8 @@ const showPlans = (plans, btnText, msg) => $('.plans').replaceChildren(...plans.
 if (DEMO && BRAND.market === 'id') {
   localizeLicense();
   document.body.classList.add('lic-id');
-  showPlans(PRICING.id.plans, 'Pesan lewat WhatsApp', p => 'Halo, saya tertarik paket ' + p.name + ' (' + p.price + ') untuk JPL source code.');
+  showPlans(plansFor('id').plans, 'Pesan lewat WhatsApp', p => 'Halo, saya tertarik paket ' + p.name + ' (' + p.price + ') untuk JPL source code.');
+  if (BRAND.install) document.querySelectorAll('main *').forEach(el => { if (!el.children.length && el.textContent.includes('Rp1.000.000')) el.textContent = el.textContent.replace('Rp1.000.000', 'Rp' + BRAND.install.toLocaleString('id-ID')); });
   $('.lic-note').textContent = `Harga dalam Rupiah. ${PRICING.id.addon} Pembayaran lewat transfer bank, konfirmasi lewat WhatsApp. Hosting memakai akun Supabase dan Vercel Anda sendiri, jadi data dan biayanya Anda yang kontrol.`;
 }
 
@@ -43,6 +44,6 @@ const MY_TXT = {
 };
 if (DEMO && BRAND.market === 'my') {
   document.querySelectorAll('main *').forEach(el => { if (!el.children.length) { const k = el.textContent.trim(); if (MY_TXT[k]) el.textContent = MY_TXT[k]; } });
-  showPlans(PRICING.my.plans, 'Order on WhatsApp', p => 'Hi, I am interested in the ' + p.name + ' license (' + p.price + ') for JPL, from Malaysia.');
+  showPlans(plansFor('my').plans, 'Order on WhatsApp', p => 'Hi, I am interested in the ' + p.name + ' license (' + p.price + ') for JPL, from Malaysia.');
   $('.lic-note').textContent = `Prices in Malaysian Ringgit (RM). ${PRICING.my.addon} Orders and payment are arranged through WhatsApp. Hosting runs on your own Supabase and Vercel accounts, so you control the data and the cost.`;
 }
