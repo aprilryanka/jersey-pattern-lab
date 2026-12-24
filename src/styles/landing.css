@@ -4,6 +4,31 @@ body.landing { overflow-x: hidden; }
 .landing h2 { font: 800 clamp(28px, 4vw, 44px)/1 var(--f-display); letter-spacing: .01em; text-transform: uppercase; margin: 0 0 28px; }
 .landing section { padding-block: 72px; }
 
+/* promo Natal & Tahun Baru */
+.landing .promo { background: #0f3d2e; color: #fbf3ea; padding: calc(88px + env(safe-area-inset-top, 0px)) 0 48px; position: relative; }
+.promo::after { content: ""; position: absolute; inset: auto 0 0; height: 24px; background: url(/img/promo-rajut.png) center / auto 100% repeat-x; image-rendering: pixelated; }
+.promo-in { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.promo-jpl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 12px; align-items: center; }
+.promo-txt { display: grid; gap: 14px; justify-items: start; }
+.promo p { margin: 0; }
+.promo-tag { font-weight: 600; color: #f4c9c0; }
+.landing .promo h2 { margin: 0; font-size: clamp(32px, 3.6vw, 46px); }
+.promo-price { display: block; text-transform: none; font-size: 2.05em; line-height: .95; color: #fff; }
+.promo-was { font-size: 18px; } .promo-was s { opacity: .75; margin-right: 6px; }
+.promo-lead { max-width: 38ch; opacity: .92; }
+.promo-btn { background: #c4122f; border-color: #c4122f; color: #fff; font-weight: 700; }
+.promo-btn:hover { border-color: #fff; }
+.promo-until { font-weight: 600; font-size: 14px; }
+.promo-img { width: 100%; height: auto; display: block; }
+.promo-jp { background: #c4122f; color: #fff; text-decoration: none; border-radius: var(--r-l); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 420px; }
+.promo-jp-txt { padding: 22px 22px 14px; display: grid; gap: 8px; justify-items: start; }
+.promo-jp b { font: 700 26px/1 var(--f-display); text-transform: uppercase; }
+.promo-jp strong { font: 800 46px/1 var(--f-display); }
+.promo-jp em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.promo-jp img { width: 78%; height: 100%; min-height: 0; object-fit: cover; object-position: top; justify-self: center; }
+@media (max-width: 1000px) { .promo-in { grid-template-columns: 1fr; } .promo-jp { grid-template: 1fr / minmax(0, 1.3fr) minmax(0, 1fr); min-height: 0; height: 230px; } .promo-jp img { width: 100%; padding-top: 16px; } }
+@media (max-width: 760px) { .promo-jpl { grid-template-columns: 1fr; } .promo-img { order: -1; width: min(100%, 380px); margin-inline: auto; } .promo-jp { height: auto; } .promo-jp-txt { padding-bottom: 22px; } .promo-jp img { position: absolute; inset: 0 0 auto auto; width: 44%; height: 100%; } .promo-jp { position: relative; } }
+
 /* alur */
 .steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 2px solid var(--ink); counter-reset: s; }
 .steps li { counter-increment: s; padding: 20px 22px 0 0; display: grid; gap: 6px; }
@@ -21,6 +46,7 @@ body.landing { overflow-x: hidden; }
 .plan.pro::after { content: "Paling dipilih"; position: absolute; top: -12px; right: 20px; font: 600 11px/1 var(--f-mono); background: var(--accent); color: var(--accent-ink); padding: 5px 9px; border-radius: 999px; }
 .plan h3 { margin: 0; font: 700 22px/1 var(--f-display); letter-spacing: .06em; text-transform: uppercase; }
 .price { font: 800 44px/1 var(--f-display); }
+.price s { font-size: .5em; color: var(--muted); margin-right: 8px; }
 .price small { font: 500 14px var(--f-body); color: var(--muted); }
 .plan ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .plan li { padding-left: 22px; position: relative; font-size: 14px; }

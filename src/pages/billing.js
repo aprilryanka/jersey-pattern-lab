@@ -3,6 +3,7 @@ import '../styles/page.css';
 import { sb, getMe, planOf, getSettings } from '../lib/supabase.js';
 import { mountNav } from '../lib/nav.js';
 import { $, E, rp, fmtDate, toast, waLink, shrinkImage } from '../lib/ui.js';
+import { PROMO, promoOn } from '../lib/promo.js';
 
 const STATUS = { pending: 'Menunggu verifikasi', approved: 'Disetujui', rejected: 'Ditolak' };
 
@@ -11,9 +12,9 @@ const STATUS = { pending: 'Menunggu verifikasi', approved: 'Disetujui', rejected
   if (!me) { location.href = '/login?next=/billing'; return; }
   const set = await getSettings().catch(() => ({}));
   const sub = set.subscription || { price: 150000, days: 30 };
-  const price = +sub.price || 150000;
+  const normal = +sub.price || 150000, price = promoOn() ? PROMO.price : normal;
   const bca = set.bca || {}; const wa = (set.whatsapp || '6289634547665').replace(/\D/g, '');
-  $('#price').textContent = rp(price); $('#amount').textContent = rp(price);
+  $('#price').textContent = rp(price); if (promoOn()) $('#price').after(' ', E('s', { className: 'was', text: rp(normal) })); $('#amount').textContent = rp(price);
   $('#bank').textContent = bca.bank || 'BCA'; $('#acctNo').textContent = bca.account_no || '—';
   $('#acctName').textContent = bca.account_name ? 'a.n. ' + bca.account_name : '';
   $('#copyAcct').onclick = () => navigator.clipboard?.writeText(bca.account_no || '').then(() => toast('Nomor rekening tersalin'), () => toast('Salin manual: ' + bca.account_no));

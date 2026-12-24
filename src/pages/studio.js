@@ -8,6 +8,7 @@ import { mountNav } from '../lib/nav.js';
 import { t, panelLabel, locale } from '../lib/i18n.js';
 import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, waLink } from '../lib/ui.js';
 import { DEMO, BRAND, BRAND_NAME, dt } from '../lib/demo.js';
+import { promoOn } from '../lib/promo.js';
 import { STYLE_PALETTE } from '../studio/motifs.js';
 import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb, drawBasic } from '../studio/basic.js';
 import { initAdvanced } from '../studio/advanced.js';
@@ -19,6 +20,8 @@ import { exportPattern, exportSewingSVG, exportSewingPNG } from '../studio/expor
 import { startTour, tourSeen } from '../studio/tour.js';
 import { VEC_DEFAULT, VEC_SLIDERS, vecSource, vectorize } from '../studio/vectorize.js';
 import DEFAULT_PANELS from '../studio/default-panels.json';
+
+const PRO_CTA = promoOn() ? 'Berlangganan Pro · Rp99.000/30 hari' : 'Berlangganan Pro · Rp150.000/bulan';
 
 const DRAFT_KEY = GUEST ? 'jpl_draft_guest' : DEMO && BRAND.slug ? 'jpl_draft_' + BRAND.slug : 'jpl_draft'; // tiap klien demo punya draft sendiri
 const fmt = (n, d = 1) => (+n).toFixed(d).replace('.', ',');
@@ -587,7 +590,7 @@ async function save() {
     if (String(e.message || '').includes('project_limit_reached')) {
       modal('Batas project tercapai', E('div', { style: { display: 'grid', gap: '12px' } },
         E('p', { text: 'Akun gratis bisa menyimpan 3 project. Hapus project lama, atau berlangganan Pro untuk project tanpa batas.', style: { margin: 0 } }),
-        E('a', { className: 'btn primary', href: '/billing', text: 'Berlangganan Pro · Rp150.000/bulan' })));
+        E('a', { className: 'btn primary', href: '/billing', text: PRO_CTA })));
     } else toast('Gagal menyimpan: ' + (e.message || e));
   } finally { btn.disabled = false; btn.textContent = 'Simpan'; }
 }
@@ -701,7 +704,7 @@ function exportUpsell() {
   modal('Export khusus member Pro', E('div', { style: { display: 'grid', gap: '14px' } },
     E('p', { style: { margin: 0 }, text: 'Akun gratis bisa mendesain dan melihat hasilnya di 2D dan 3D. Untuk mengunduh file, berlangganan Pro.' }),
     E('ul', { className: 'upsell' }, feats.map(f => E('li', { text: f }))),
-    me ? E('a', { className: 'btn primary lg', href: '/billing', text: 'Berlangganan Pro · Rp150.000/bulan' })
+    me ? E('a', { className: 'btn primary lg', href: '/billing', text: PRO_CTA })
       : E('div', { className: 'row' }, E('a', { className: 'btn primary', href: '/login?mode=signup&next=/billing', text: 'Daftar dan berlangganan' }), E('a', { className: 'btn', href: '/login?next=/studio', text: 'Sudah punya akun? Masuk' })),
     E('p', { className: 'hint', text: 'Desainmu tetap tersimpan di browser ini.' })));
 }
@@ -710,7 +713,7 @@ function uploadUpsell() {
   scheduleDraft();
   modal('Upload gambar khusus member Pro', E('div', { style: { display: 'grid', gap: '14px' } },
     E('p', { style: { margin: 0 }, text: 'Pakai gambar sendiri sebagai isi panel atau sumber pattern hanya untuk member Pro. Generator pattern acak dan semua pilihan lain tetap gratis.' }),
-    me ? E('a', { className: 'btn primary lg', href: '/billing', text: 'Berlangganan Pro · Rp150.000/bulan' })
+    me ? E('a', { className: 'btn primary lg', href: '/billing', text: PRO_CTA })
       : E('div', { className: 'row' }, E('a', { className: 'btn primary', href: '/login?mode=signup&next=/billing', text: 'Daftar dan berlangganan' }), E('a', { className: 'btn', href: '/login?next=/studio', text: 'Sudah punya akun? Masuk' })),
     E('p', { className: 'hint', text: 'Desainmu tetap tersimpan di browser ini.' })));
 }
@@ -805,6 +808,7 @@ initArc();
   protectImages();
   if (!pro) { // banner upgrade untuk akun gratis / belum login
     $('#upBannerLink').href = me ? '/billing' : '/login?mode=signup&next=/billing';
+    if (promoOn()) { $('#upBanner span').textContent = 'Promo Natal & Tahun Baru: Pro 30 hari Rp99.000, sampai 10 Januari.'; $('#upBannerLink').textContent = 'Ambil promo →'; }
     $('#upBanner').hidden = false; document.body.classList.add('has-banner');
   }
   syncBasic(); syncEdit(); syncView();

@@ -3,6 +3,7 @@ import '../styles/landing.css';
 import { sb, getMe, isPro } from '../lib/supabase.js';
 import { mountNav, LOGO_SVG } from '../lib/nav.js';
 import { $, E, rp, waLink } from '../lib/ui.js';
+import { PROMO, promoOn } from '../lib/promo.js';
 
 const FAQ_FALLBACK = [
   ['Apa bedanya Basic dan Advanced?', 'Basic berisi 8 motif cepat. Advanced memakai generator pattern Jersey Pattern Lab lengkap: 9 gaya noise, palet, finishing, efek glass, brush, dan foto sebagai sumber pattern. Advanced penuh khusus member Pro.'],
@@ -15,6 +16,8 @@ const PLAN_FALLBACK = [
   { id: 'pro', name: 'Pro', price_monthly: 150000, features: ['Mode Advanced penuh', 'Export pattern hingga 3000 px', 'Export pola jahit (SVG/PNG)', 'Snapshot 3D hingga 4096 px', 'Project tanpa batas'] },
 ];
 const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise(r => setTimeout(() => r({ data: null, error: 'timeout' }), ms))]);
+
+if (!promoOn()) $('#promo').remove();
 
 $('#flogo').innerHTML = LOGO_SVG;
 $('#yr').textContent = new Date().getFullYear();
@@ -35,7 +38,7 @@ function renderPlans(list, me) {
       : E('a', { className: 'btn lg', href: '/studio', text: 'Mulai gratis' });
     box.append(E('article', { className: 'plan' + (isP ? ' pro' : '') },
       E('h3', { text: p.name }),
-      E('div', { className: 'price' }, p.price_monthly ? rp(p.price_monthly) : 'Rp0', E('small', { text: p.price_monthly ? ' / bulan' : ' selamanya' })),
+      E('div', { className: 'price' }, isP && promoOn() ? E('s', { text: rp(p.price_monthly) }) : null, p.price_monthly ? rp(isP && promoOn() ? PROMO.price : p.price_monthly) : 'Rp0', E('small', { text: p.price_monthly ? ' / bulan' : ' selamanya' })),
       E('ul', {}, (Array.isArray(p.features) ? p.features : []).map(f => E('li', { text: f }))),
       cta));
   }
@@ -49,6 +52,7 @@ async function faqs() {
 function renderFaqs(list) {
   const box = $('#faqList'); box.innerHTML = '';
   list.forEach(([q, a]) => {
+    if (promoOn() && q === 'Berapa harga langganan Pro?') a = 'Promo Natal & Tahun Baru: Rp99.000 untuk 30 hari, berlaku sampai 10 Januari 2027. Harga normal Rp150.000 per bulan.';
     const d = E('details', {}, E('summary', { text: q }), E('div', { className: 'ans', text: a }));
     d.addEventListener('toggle', () => { if (d.open) box.querySelectorAll('details[open]').forEach(o => o !== d && (o.open = false)); });
     box.append(d);
@@ -89,6 +93,7 @@ setTimeout(() => import('../landing/stage-ui.js').then(m => m.initStage($('#stag
 
 (async () => {
   const me = await mountNav('home');
+  if (me && promoOn()) $('#promoCta').href = '/billing';
   const jobs = [plans(me), faqs(), testimonials()];
   reveal();
   await Promise.all(jobs);
