@@ -135,8 +135,9 @@ const EN = {
   'Semua export terbuka: pattern 3000 px, pola jahit, dan snapshot 3D 4096 px.': 'Every export unlocked: 3000 px patterns, sewing patterns and 4096 px 3D snapshots.',
   'Ambil harga Rp99.000': 'Get it for Rp99,000', 'Berlaku sampai 10 Januari 2027': 'Valid until January 10, 2027',
   'Template mockup jersey di Canva, web member, dan grup WhatsApp. Sekali bayar.': 'Canva jersey mockup templates, member site and WhatsApp group. One-time payment.',
-  'Gabung sekarang': 'Join now', 'Ambil promo →': 'Get the offer →',
-  'Promo Natal & Tahun Baru: Pro 30 hari Rp99.000, sampai 10 Januari.': 'Christmas & New Year offer: 30 days of Pro for Rp99,000, until January 10.',
+  'Gabung sekarang': 'Join now', 'Ambil promo': 'Get the offer',
+  'Promo Natal & Tahun Baru, sampai 10 Januari 2027': 'Christmas & New Year offer, until January 10, 2027',
+  'Template mockup Canva, web member, grup WhatsApp. Sekali bayar.': 'Canva mockup templates, member site, WhatsApp group. One-time payment.',
   'Promo Natal & Tahun Baru: Rp99.000 untuk 30 hari, berlaku sampai 10 Januari 2027. Harga normal Rp150.000 per bulan.':
     'Christmas & New Year offer: Rp99,000 for 30 days, valid until January 10, 2027. The regular price is Rp150,000 per month.',
   'Berlangganan Pro · Rp99.000/30 hari': 'Subscribe to Pro · Rp99,000/30 days',

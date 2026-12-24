@@ -797,6 +797,20 @@ $('#btnTour').onclick = () => startTour(undefined, { onTab: t => setTab(t === 'v
 /* ---------------- boot ---------------- */
 const boot = (p, msg) => { const b = $('#bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (msg) $('#bootMsg').textContent = msg; };
 const bootDone = () => { boot(1, 'Siap'); setTimeout(() => { $('#boot').classList.add('done'); setTimeout(() => $('#boot').remove(), 400); }, 180); };
+/** Banner promo di atas Studio: dua slide horizontal, bergeser sendiri tiap 6 detik (berhenti saat disentuh, disorot, atau difokus). */
+function promoSlider() {
+  const bar = $('#promoBar'), track = $('#promoTrack'), dots = [...$('#promoDots').children];
+  $('#promoPro').href = me ? '/billing' : '/login?mode=signup&next=/billing';
+  bar.hidden = false;
+  const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+  const go = i => track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? 'auto' : 'smooth' });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  dots.forEach((d, i) => { d.onclick = () => go(i); });
+  track.addEventListener('scroll', () => dots.forEach((d, i) => d.setAttribute('aria-current', String(i === cur()))), { passive: true });
+  let touched = false;
+  bar.addEventListener('pointerdown', () => { touched = true; });
+  if (!reduced) setInterval(() => { if (!touched && !document.hidden && !bar.matches(':hover, :focus-within')) go((cur() + 1) % dots.length); }, 6000);
+}
 requestAnimationFrame(frame);
 initArc();
 (async () => {
@@ -808,8 +822,8 @@ initArc();
   protectImages();
   if (!pro) { // banner upgrade untuk akun gratis / belum login
     $('#upBannerLink').href = me ? '/billing' : '/login?mode=signup&next=/billing';
-    if (promoOn()) { $('#upBanner span').textContent = 'Promo Natal & Tahun Baru: Pro 30 hari Rp99.000, sampai 10 Januari.'; $('#upBannerLink').textContent = 'Ambil promo →'; }
-    $('#upBanner').hidden = false; document.body.classList.add('has-banner');
+    if (promoOn()) promoSlider(); else $('#upBanner').hidden = false;
+    document.body.classList.add('has-banner');
   }
   syncBasic(); syncEdit(); syncView();
   boot(.35, 'Memuat daftar model…');
