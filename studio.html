@@ -82,8 +82,8 @@
   <section class="pane" id="panePat" aria-label="Pratinjau pattern">
     <div class="phead"><h2>Pattern</h2><span class="hint" id="patInfo"></span><span class="sp"></span>
       <div class="seg" role="group" aria-label="Ulangan pratinjau">
-        <button type="button" data-rep="1" aria-pressed="false">1×</button>
-        <button type="button" data-rep="2" aria-pressed="true">2×2</button>
+        <button type="button" data-rep="1" aria-pressed="true">1×</button>
+        <button type="button" data-rep="2" aria-pressed="false">2×2</button>
       </div>
     </div>
     <div class="stage"><canvas id="cpat" aria-label="Pratinjau pattern"></canvas></div>
@@ -92,6 +92,7 @@
   <aside class="side" aria-label="Kontrol desain">
     <div class="tabs" role="tablist">
       <button role="tab" type="button" data-tab="pattern" aria-selected="true">Pattern</button>
+      <button role="tab" type="button" data-tab="panel" aria-selected="false" data-tour="tab-panel">Panel</button>
       <button role="tab" type="button" data-tab="edit" aria-selected="false" data-tour="tab-edit">Edit</button>
       <button role="tab" type="button" data-tab="elements" aria-selected="false" data-tour="tab-elements">Elemen</button>
       <button role="tab" type="button" data-tab="view" aria-selected="false" data-tour="tab-view">Tampilan</button>
@@ -137,6 +138,9 @@
         <button class="btn" type="button" id="btnVector">Buat SVG dari pattern</button>
       </section>
     </div>
+
+    <!-- PANEL (layer kedua: side panel, lengan, cuff, lis) -->
+    <div class="tabpane" data-pane="panel" id="panelHost" hidden></div>
 
     <!-- EDIT PATTERN -->
     <div class="tabpane" data-pane="edit" hidden>

@@ -1,22 +1,25 @@
 // Export: pattern (tile), pola jahit (SVG/PNG), dan snapshot 3D.
-import { drawBasic } from './basic.js';
 import { isEn, locale } from '../lib/i18n.js';
-import { renderAtlas, renderPanel, panelPath } from './atlas.js';
+import { renderAtlas, renderPanel, panelPath, drawPatternCanvas, CANVAS } from './atlas.js';
 
 const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const toBlob = (c, type = 'image/png', q) => new Promise(r => c.toBlob(r, type, q));
 
-/** Tile pattern persegi. Basic: area 600×600 mm. Advanced: tile generator asli. */
-export async function exportPattern({ S, adv, size, jpg, texSize }) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  if (S.mode === 'advanced') {
-    adv.ensure(size); ctx.drawImage(adv.pat, 0, 0, size, size); adv.ensure(texSize);
-  } else {
-    ctx.scale(size / 600, size / 600);
-    drawBasic(ctx, { x0: 0, y0: 0, x1: 600, y1: 600 }, { ...S.basic, gh: 600 });
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+/**
+ * Kanvas pattern 60 × 80 cm, size = lebar px. layer: 'all' (pattern + panel), 'pattern', 'panel' (transparan),
+ * atau 'tile' (tile Advanced 1:1 yang bisa diulang tanpa sambungan).
+ */
+export async function exportPattern({ L, S, adv, size, jpg, texSize, layer = 'all' }) {
+  const tile = layer === 'tile', c = document.createElement('canvas'); c.width = size; c.height = tile ? size : Math.round(size * CANVAS.h / CANVAS.w);
+  const ctx = c.getContext('2d'), hi = S.mode === 'advanced' && layer !== 'panel';
+  if (hi) adv.ensure(size);
+  if (tile) ctx.drawImage(adv.pat, 0, 0, size, size);
+  else {
+    if (jpg) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.scale(size / CANVAS.w, size / CANVAS.w);
+    drawPatternCanvas(ctx, L, S, adv, { pattern: layer !== 'panel', panels: layer !== 'pattern' });
   }
+  if (hi) adv.ensure(texSize);
   return toBlob(c, jpg ? 'image/jpeg' : 'image/png', .93);
 }
 

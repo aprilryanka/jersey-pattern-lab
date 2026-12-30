@@ -2,7 +2,7 @@
 // Mesin yang sama dengan versi Jersey Pattern Lab sebelumnya: k-means warna, lapisan bertumpuk
 // (gelap ke terang), pelacakan kontur per lapisan, penyederhanaan Douglas-Peucker, kurva kuadratik.
 // Berjalan penuh di browser, tanpa library dan tanpa server.
-import { drawBasic } from './basic.js';
+import { drawPatternCanvas, CANVAS } from './atlas.js';
 
 export const VEC_DEFAULT = { colors: 8, smooth: 12, speckle: 30, blur: 1, res: 900 };
 export const VEC_SLIDERS = [ // [key, label, min, max, step, format]
@@ -108,19 +108,20 @@ export function vecTrace(id, w, h, n, tol, minA) {
 
 /**
  * Sumber raster untuk di-vector.
- * kind 'pattern': tile pattern saat ini (Advanced: tile seamless; Basic: area 60×60 cm).
+ * kind 'pattern': kanvas pattern saat ini 60×80 cm, termasuk layer side panel bila aktif.
  * kind 'sheet': semua panel pola jahit (atlas UV) termasuk teks/logo.
  */
-export function vecSource({ kind, S, adv, atlas, res, blur, texSize }) {
+export function vecSource({ kind, L, S, adv, atlas, res, blur, texSize }) {
   let c, w, h;
   if (kind === 'sheet' && atlas) {
     w = res; h = Math.round(res * atlas.height / atlas.width);
     c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(atlas, 0, 0, w, h);
   } else {
-    w = h = res; c = document.createElement('canvas'); c.width = c.height = res;
-    const x = c.getContext('2d');
-    if (S.mode === 'advanced' && adv) { adv.ensure(res); x.drawImage(adv.pat, 0, 0, res, res); adv.ensure(texSize); }
-    else { x.scale(res / 600, res / 600); drawBasic(x, { x0: 0, y0: 0, x1: 600, y1: 600 }, { ...S.basic, gh: 600 }); }
+    w = res; h = Math.round(res * CANVAS.h / CANVAS.w); c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), hi = S.mode === 'advanced' && adv;
+    if (hi) adv.ensure(res);
+    x.scale(res / CANVAS.w, res / CANVAS.w); drawPatternCanvas(x, L, S, adv);
+    if (hi) adv.ensure(texSize);
   }
   const c2 = document.createElement('canvas'); c2.width = w; c2.height = h;
   const x2 = c2.getContext('2d', { willReadFrequently: true });

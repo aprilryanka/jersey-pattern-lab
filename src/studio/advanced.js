@@ -33,7 +33,7 @@ function markup() {
   const sec = (title, open, ...kids) => E('details', { className: 'adv-sec', open }, E('summary', { text: title }), E('div', { className: 'adv-body' }, kids));
   return [
     E('div', { className: 'adv-preview' },
-      E('canvas', { id: 'a_pv', width: 640, height: 640, 'aria-label': 'Pratinjau tile pattern' }),
+      E('canvas', { id: 'a_pv', width: 640, height: 853, 'aria-label': 'Pratinjau tile pattern' }),
       E('div', { className: 'seg mini', role: 'group', 'aria-label': 'Tampilan tile' },
         E('button', { type: 'button', id: 'a_v1', className: 'on', text: '1×' }), E('button', { type: 'button', id: 'a_v2', text: '2×2' }))),
     E('div', { className: 'row3' },
@@ -155,7 +155,7 @@ export function initAdvanced(container, { onChange = () => { }, canUpload = () =
   function build(sz) { R = sz; pat.width = pat.height = sz; V = new Float32Array(sz * sz); lum(); field(); compose(); }
 
   // ---- pratinjau
-  function draw() { pc.clearRect(0, 0, 640, 640); if (st.v == 1) pc.drawImage(pat, 0, 0, 640, 640); else for (let i = 0; i < 2; i++)for (let j = 0; j < 2; j++)pc.drawImage(pat, i * 320, j * 320, 320, 320); }
+  function draw() { const t = 640 / st.v; pc.clearRect(0, 0, 640, 853); for (let i = 0; i < st.v; i++)for (let y = 0; y < 853; y += t)pc.drawImage(pat, i * t, y, t, t); } // kanvas 60 × 80, tile tetap persegi
   let q = 0, version = 0;
   const changed = () => { version++; onChange(); };
   const sched = f => { cancelAnimationFrame(q); q = requestAnimationFrame(f); };
@@ -208,7 +208,7 @@ export function initAdvanced(container, { onChange = () => { }, canUpload = () =
   for (const k in GLS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = GLS[k]; b.onclick = () => { push(); st.glass = k; ui(); comp(); }; $('gmodes').append(b); }
   const pvc = $('pv'); let painting = false, lastP = null;
   function stamp(x, y) { const r = val('gb') / 2, gr = BMx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.65, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); BMx.fillStyle = gr; BMx.beginPath(); BMx.arc(x, y, r, 0, 7); BMx.fill(); BMd = true; }
-  function bpos(e) { const r = pvc.getBoundingClientRect(); let nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height; if (st.v == 2) { nx = (nx * 2) % 1; ny = (ny * 2) % 1; } return [nx * 560, ny * 560]; }
+  function bpos(e) { const r = pvc.getBoundingClientRect(); let nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.width; if (st.v == 2) nx = (nx * 2) % 1; ny = (ny * st.v) % 1; return [nx * 560, ny * 560]; }
   pvc.onpointerdown = e => { if (!$('bm').checked) return; painting = true; pvc.setPointerCapture(e.pointerId); lastP = bpos(e); stamp(lastP[0], lastP[1]); comp(); };
   pvc.onpointermove = e => { if (!painting) return; const p = bpos(e), dx = p[0] - lastP[0], dy = p[1] - lastP[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (val('gb') / 6))); for (let i = 1; i <= n; i++)stamp(lastP[0] + dx * i / n, lastP[1] + dy * i / n); lastP = p; comp(); };
   pvc.onpointerup = pvc.onpointercancel = () => { painting = false; };

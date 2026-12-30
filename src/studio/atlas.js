@@ -1,6 +1,7 @@
 // Atlas tekstur: menggambar semua panel pola jahit ke satu kanvas yang
 // koordinatnya sama dengan UV model (mm dari DXF CLO3D).
 import { drawBasic } from './basic.js';
+import { drawPanelLayer, drawPanelCanvas } from './panels.js';
 
 export const FONTS = [['Anton', 'Anton', 400], ['Bebas Neue', 'Bebas Neue', 400], ['Barlow Condensed Italic', 'Barlow Condensed', 800, 1], ['Barlow Condensed', 'Barlow Condensed', 800], ['Kanit Italic', 'Kanit', 800, 1], ['Kanit', 'Kanit', 800], ['Big Shoulders', 'Big Shoulders Display', 900], ['Saira Condensed', 'Saira Condensed', 800], ['Teko', 'Teko', 700], ['Oswald', 'Oswald', 700], ['Russo One', 'Russo One', 400], ['Squada One', 'Squada One', 400], ['Staatliches', 'Staatliches', 400], ['Fjalla One', 'Fjalla One', 400], ['Passion One', 'Passion One', 900], ['Racing Sans One', 'Racing Sans One', 400], ['Black Ops One', 'Black Ops One', 400], ['Chakra Petch', 'Chakra Petch', 700], ['Orbitron', 'Orbitron', 800], ['Bungee', 'Bungee', 400], ['Graduate (kampus)', 'Graduate', 400], ['Alfa Slab One', 'Alfa Slab One', 400], ['Bowlby One', 'Bowlby One', 400], ['Changa One', 'Changa One', 400], ['Archivo Black', 'Archivo Black', 400], ['Rubik Mono One', 'Rubik Mono One', 400], ['Permanent Marker', 'Permanent Marker', 400], ['Bricolage Grotesque', 'Bricolage Grotesque', 800]];
 export const fontCss = (L, px) => { const f = FONTS[L.font] || FONTS[0]; return `${(L.italic || f[3]) ? 'italic ' : ''}${f[2]} ${px}px "${f[1]}", sans-serif`; };
@@ -176,7 +177,31 @@ export function renderAtlas(ctx, L, S, adv, sc, opts = {}) {
     else fillPattern(ctx, L, p, S, adv);
     ctx.restore();
   }
+  drawPanelLayer(ctx, L, S.panelLayer, sc);
   if (opts.layers !== false) renderLayers(ctx, L, S, sc);
+}
+
+/** Kanvas pattern bawaan: 60 × 80 cm (rasio 3:4). */
+export const CANVAS = { w: 600, h: 800 };
+/**
+ * Gambar kanvas pattern dalam mm (ctx sudah diskalakan). Layer 1 = pattern, layer 2 = side panel badan depan.
+ * opts: { rep: kelipatan area, pattern, panels, guide }
+ */
+export function drawPatternCanvas(ctx, L, S, adv, { rep = 1, pattern = true, panels = true, guide = false } = {}) {
+  const W = CANVAS.w * rep, H = CANVAS.h * rep;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  if (pattern) {
+    const m = editMatrix({ ...S.edit, offX: 0, offY: 0 }, [W / 2, H / 2]), r = invBounds(m, 0, 0, W, H);
+    ctx.save(); ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    if (S.mode === 'advanced' && adv) {
+      const pt = ctx.createPattern(adv.pat, 'repeat'), k = CANVAS.w / adv.pat.width;
+      pt.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+      ctx.fillStyle = pt; ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    } else drawBasic(ctx, r, { ...S.basic, gh: H });
+    ctx.restore();
+  }
+  if (panels && rep === 1) drawPanelCanvas(ctx, L, S.panelLayer, W, H, guide);
+  ctx.restore();
 }
 
 /** Gambar semua layer teks/gambar di atas atlas. */

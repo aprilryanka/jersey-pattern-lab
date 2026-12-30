@@ -10,10 +10,12 @@ import { $, $$, E, toast, modal, download, demoGate, withProgress, shrinkImage, 
 import { DEMO, BRAND, BRAND_NAME, dt } from '../lib/demo.js';
 import { promoOn } from '../lib/promo.js';
 import { STYLE_PALETTE } from '../studio/motifs.js';
-import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb, drawBasic } from '../studio/basic.js';
-import { initAdvanced } from '../studio/advanced.js';
-import { layoutModel, renderAtlas, renderLayers, FONTS, setImageReadyHandler } from '../studio/atlas.js';
-import { Viewer3D } from '../studio/viewer3d.js';
+import { BASIC_PALETTES, CATEGORIES, catOfStyle, drawBasicThumb } from '../studio/basic.js';
+import { panelState } from '../studio/panels.js';
+import { initPanelUI } from '../studio/panel-ui.js';
+import { initAdvanced, PAL } from '../studio/advanced.js';
+import { layoutModel, renderAtlas, renderLayers, drawPatternCanvas, CANVAS, FONTS, setImageReadyHandler } from '../studio/atlas.js';
+import { Viewer3D, measureFold } from '../studio/viewer3d.js';
 import { MOTIONS, motionById, videoType } from '../studio/motion.js';
 import { Editor2D } from '../studio/editor2d.js';
 import { exportPattern, exportSewingSVG, exportSewingPNG } from '../studio/exporter.js';
@@ -35,7 +37,7 @@ const S = {
   mode: 'basic', cat: 'basic', catMem: {},
   basic: { style: 'chevron', colors: [...BASIC_PALETTES[0]], seed: 11, scale: 1 },
   edit: { scale: 1, rot: 0, offX: 0, offY: 0, flip: false, seam: true, repeats: 2 },
-  panelFill: {}, ribColor: '#f2b705',
+  panelFill: {}, ribColor: '#f2b705', panelLayer: panelState(),
   layers: [],
   fabric: { knit: 2.7, normal: .25, sheen: .25 },
   bg: { mode: 'studio', color: '#ffffff' }, shadow: true,
@@ -49,7 +51,7 @@ let needBase = true, needLayers = true;
 setImageReadyHandler(() => invalidateBase());
 const invalidateBase = () => { needBase = true; needLayers = true; patDirty = true; markDirty(); };
 const invalidateLayers = () => { needLayers = true; markDirty(); };
-let layout = 'split', patDirty = true, patRep = 2;
+let layout = 'split', patDirty = true, patRep = 1;
 const show3D = () => layout === 'split' || layout === '3d';
 const show2D = () => layout === 'split' || layout === '2d';
 function frame() {
@@ -78,22 +80,13 @@ function drawPatternPane() {
   const c = $('#cpat'), r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
   if (!r.width) return;
   c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
-  const ctx = c.getContext('2d'), side = Math.min(r.width, r.height) - 32, x0 = (r.width - side) / 2, y0 = (r.height - side) / 2;
+  const ctx = c.getContext('2d'), h = Math.min(r.height - 32, (r.width - 32) * CANVAS.h / CANVAS.w), w = h * CANVAS.w / CANVAS.h, x0 = (r.width - w) / 2, y0 = (r.height - h) / 2;
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--stage'); ctx.fillRect(0, 0, r.width, r.height);
-  ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, side, side, 14) : ctx.rect(x0, y0, side, side); ctx.clip();
-  if (S.mode === 'advanced' && adv) {
-    const t = side / patRep;
-    for (let i = 0; i < patRep; i++) for (let j = 0; j < patRep; j++) ctx.drawImage(adv.pat, x0 + i * t, y0 + j * t, t, t);
-    $('#patInfo').textContent = 'Tile Advanced · bisa diulang tanpa sambungan';
-  } else {
-    const mm = 300 * patRep, k = side / mm;
-    ctx.translate(x0, y0); ctx.scale(k, k);
-    ctx.translate(mm / 2, mm / 2); ctx.rotate((S.edit.rot || 0) * Math.PI / 180); ctx.scale((S.edit.scale || 1) * (S.edit.flip ? -1 : 1), S.edit.scale || 1); ctx.translate(-mm / 2, -mm / 2);
-    const pad = mm;
-    drawBasic(ctx, { x0: -pad, y0: -pad, x1: mm + pad, y1: mm + pad }, { ...S.basic, gh: mm });
-    $('#patInfo').textContent = `Area ${mm / 10} × ${mm / 10} cm`;
-  }
+  ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, 14) : ctx.rect(x0, y0, w, h); ctx.clip();
+  const k = w / (CANVAS.w * patRep); ctx.translate(x0, y0); ctx.scale(k, k);
+  drawPatternCanvas(ctx, L, S, adv, { rep: patRep, guide: true });
+  $('#patInfo').textContent = `Area ${CANVAS.w * patRep / 10} × ${CANVAS.h * patRep / 10} cm`;
   ctx.restore();
 }
 $$('[data-rep]').forEach(b => b.onclick = () => { patRep = +b.dataset.rep; $$('[data-rep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); patDirty = true; });
@@ -126,6 +119,7 @@ async function useModel(m, keepLayers = true) {
   try {
     const g = await viewer.setModel(m.glb_url);
     const lay = layoutModel(m.panels, g.uv);
+    measureFold(g, lay.panels);
     lay.panels.forEach(p => { p.label = panelLabel(p.label); }); model = m; L = lay;
     // jaga tinggi atlas di bawah batas tekstur GPU (kalau lewat, model 3D tampil putih)
     sc = Math.min(TEX_PX / L.Wmm, Math.min(viewer.maxTex, 8192) / L.Hmm);
@@ -367,6 +361,12 @@ function highlightFill(id) {
   if (id) { setTab('edit'); const r = $(`.pf[data-panel="${id}"]`); r && r.scrollIntoView({ block: 'nearest' }); }
 }
 
+/* ---------------- Panel: layer kedua di atas pattern ---------------- */
+const panelUI = initPanelUI($('#panelHost'), {
+  get: () => S.panelLayer, set: p => { S.panelLayer = p; }, onChange: () => invalidateBase(),
+  colors: () => (S.mode === 'advanced' && adv ? (c => [c[0], c[1], c[3]])(PAL[adv.getState().s.pal]) : S.basic.colors),
+});
+
 /* ---------------- Elemen (teks, logo, sponsor) ---------------- */
 FONTS.forEach((f, i) => $('#lFont').append(E('option', { value: i, text: f[0], style: { fontFamily: `"${f[1]}"` } })));
 function buildPanelSelect() { const s = $('#lPanel'); s.innerHTML = ''; L.panels.filter(p => !p.rib).forEach(p => s.append(E('option', { value: p.id, text: p.label }))); }
@@ -476,7 +476,7 @@ function watermark(ctx, w, h) {
 function openVector() {
   let result = null, busy = false, url = null;
   const src = E('select', { className: 'in' },
-    E('option', { value: 'pattern', text: S.mode === 'advanced' ? 'Pattern saat ini (tile seamless)' : 'Pattern saat ini (area 60 × 60 cm)', selected: vecKind === 'pattern' }),
+    E('option', { value: 'pattern', text: 'Kanvas pattern saat ini (60 × 80 cm)', selected: vecKind === 'pattern' }),
     E('option', { value: 'sheet', text: 'Pola jahit lengkap (semua panel + teks)', selected: vecKind === 'sheet' }));
   src.onchange = () => { vecKind = src.value; };
   const sliders = VEC_SLIDERS.map(([k, label, mn, mx, st, f]) => {
@@ -502,7 +502,7 @@ function openVector() {
     flushTexture();
     setTimeout(() => {
       try {
-        const s = vecSource({ kind: vecKind, S, adv, atlas, res: vecOpt.res, blur: vecOpt.blur, texSize: S.mode === 'advanced' ? 1024 : 560 });
+        const s = vecSource({ kind: vecKind, L, S, adv, atlas, res: vecOpt.res, blur: vecOpt.blur, texSize: S.mode === 'advanced' ? 1024 : 560 });
         result = vectorize(s, vecOpt);
         if (S.mode === 'advanced') invalidateBase();
         if (!result) { stat.textContent = 'Tidak ada bentuk yang bisa diproses.'; return; }
@@ -536,14 +536,14 @@ document.addEventListener('themechange', () => { editor.invalidate(); patDirty =
 function serialize() {
   return {
     pattern_config: { v: 2, mode: S.mode, cat: S.cat, basic: { ...S.basic, trace: S.basic.trace ? { src: S.basic.trace.src, tile: S.basic.trace.tile, gap: S.basic.trace.gap, half: S.basic.trace.half } : undefined }, edit: S.edit, adv: adv ? adv.getState() : advPending },
-    editor_state: { v: 2, model: model?.slug, panelFill: S.panelFill, ribColor: S.ribColor, fabric: S.fabric, bg: S.bg, shadow: S.shadow, layers: S.layers.map(({ img, _w, _h, ...r }) => r) },
+    editor_state: { v: 2, model: model?.slug, panelFill: S.panelFill, panelLayer: S.panelLayer, ribColor: S.ribColor, fabric: S.fabric, bg: S.bg, shadow: S.shadow, layers: S.layers.map(({ img, _w, _h, ...r }) => r) },
   };
 }
 async function deserialize(pc = {}, es = {}) {
   if (pc.basic) S.basic = { ...S.basic, ...pc.basic };
   if (S.basic.trace && S.basic.trace.src) { const T = S.basic.trace; T.img = new Image(); await new Promise(r => { T.img.onload = T.img.onerror = r; T.img.src = T.src; }); } else { S.basic.trace = undefined; }
   if (pc.edit) S.edit = { ...S.edit, ...pc.edit };
-  Object.assign(S, { panelFill: es.panelFill || {}, ribColor: es.ribColor || S.ribColor, fabric: { ...S.fabric, ...(es.fabric || {}) }, bg: { ...S.bg, ...(es.bg || {}) }, shadow: es.shadow !== false });
+  Object.assign(S, { panelFill: es.panelFill || {}, panelLayer: panelState(es.panelLayer), ribColor: es.ribColor || S.ribColor, fabric: { ...S.fabric, ...(es.fabric || {}) }, bg: { ...S.bg, ...(es.bg || {}) }, shadow: es.shadow !== false });
   S.layers = (es.layers || []).map(l => ({ ...l }));
   layerSeq = S.layers.reduce((m, l) => Math.max(m, +String(l.id).slice(1) || 0), 0) + 1;
   await Promise.all(S.layers.filter(l => l.type === 'image' && l.src).map(l => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = l.src; l.img = i; })));
@@ -552,7 +552,7 @@ async function deserialize(pc = {}, es = {}) {
   const m = models.find(x => x.slug === es.model);
   if (m && m !== model) { $('#modelSel').value = models.indexOf(m); await useModel(m, true); }
   S.catMem = {}; setCatRaw(pc.cat && CATEGORIES.some(c => c.id === pc.cat) ? pc.cat : catOfStyle(S.basic.style));
-  syncBasic(); syncEdit(); syncView(); buildPanelFills(); syncLayers();
+  syncBasic(); syncEdit(); syncView(); buildPanelFills(); panelUI.render(); syncLayers();
   setMode(pc.mode === 'advanced' ? 'advanced' : S.cat);
   invalidateBase();
 }
@@ -696,7 +696,7 @@ $('#btnProjects').onclick = async () => {
         E('button', { className: 'btn sm primary', text: 'Buka', on: { click: async () => { m.close(); await openProject(p.id); } } }),
         E('button', { className: 'btn sm danger', text: 'Hapus', on: { click: async e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Yakin?'; return; } await sb.from('projects').delete().eq('id', p.id); if (projectId === p.id) projectId = null; e.target.closest('.pc').remove(); toast('Project dihapus'); } } }))))));
 };
-function newProject() { projectId = null; $('#projName').value = t('Desain tanpa judul'); history.replaceState(null, '', '/studio'); defaultLayers(); S.panelFill = {}; syncLayers(); buildPanelFills(); invalidateBase(); $('#saveState').textContent = 'Desain baru'; }
+function newProject() { projectId = null; $('#projName').value = t('Desain tanpa judul'); history.replaceState(null, '', '/studio'); defaultLayers(); S.panelFill = {}; S.panelLayer = panelState(); panelUI.render(); syncLayers(); buildPanelFills(); invalidateBase(); $('#saveState').textContent = 'Desain baru'; }
 
 /* ---------------- Export (khusus Pro) ---------------- */
 function exportUpsell() {
@@ -720,8 +720,9 @@ function uploadUpsell() {
 $('#btnExport').onclick = () => {
   if (GUEST) return openGuestSubmit();
   if (!pro) { scheduleDraft(); exportUpsell(); return; }
-  const pSize = E('select', { className: 'in' }, [1024, 2048, 3000].map(v => E('option', { value: v, text: v + ' px', selected: v === 3000 })));
+  const pSize = E('select', { className: 'in' }, [1200, 2250, 3000].map(v => E('option', { value: v, text: `${v} × ${v * 4 / 3} px`, selected: v === 3000 })));
   const pFmt = E('select', { className: 'in' }, E('option', { value: 'png', text: 'PNG' }), E('option', { value: 'jpg', text: 'JPG' }));
+  const pLay = E('select', { className: 'in' }, [['all', 'Pattern + panel'], ['pattern', 'Pattern saja'], ['panel', 'Panel saja (PNG transparan)'], ...(S.mode === 'advanced' ? [['tile', 'Tile seamless (1:1)']] : [])].map(([v, t]) => E('option', { value: v, text: t })));
   const bPat = E('button', { className: 'btn primary', text: 'Unduh pattern' });
   const sFmt = E('select', { className: 'in' }, E('option', { value: 'svg', text: 'SVG (vektor + gambar)' }), E('option', { value: 'png', text: 'PNG lembar penuh' }));
   const sDpi = E('select', { className: 'in' }, [[72, '72 dpi (cepat)'], [100, '100 dpi'], [150, '150 dpi (cetak)']].map(([v, t]) => E('option', { value: v, text: t, selected: v === 100 })));
@@ -735,7 +736,8 @@ $('#btnExport').onclick = () => {
   const mDur = E('select', { className: 'in' }, [[0, 'Bawaan template'], [6, '6 detik'], [10, '10 detik'], [15, '15 detik']].map(([v, t]) => E('option', { value: v, text: t })));
   const bVid = E('button', { className: 'btn primary', text: 'Rekam video motion', disabled: !vt });
   const body = E('div', { className: 'xgrid' },
-    E('div', { className: 'xcard' }, E('h4', { text: 'Pattern' }), E('p', { text: S.mode === 'advanced' ? 'Tile pattern Advanced yang bisa diulang tanpa sambungan.' : 'Motif Basic area 60 × 60 cm.' }),
+    E('div', { className: 'xcard' }, E('h4', { text: 'Pattern' }), E('p', { text: 'Kanvas 60 × 80 cm: pattern sebagai layer dasar, side panel badan depan sebagai layer kedua.' }),
+      E('label', { className: 'field' }, 'Layer', pLay),
       E('label', { className: 'field' }, 'Ukuran', pSize), E('label', { className: 'field' }, 'Format', pFmt), bPat,
       E('button', { className: 'btn', type: 'button', text: 'Export SVG (vektor)', on: { click: () => { m.close(); openVector(); } } })),
     E('div', { className: 'xcard' }, E('h4', { text: 'Pola jahit' }), E('p', { text: `Semua ${L?.panels.length || ''} panel ukuran ${model?.size_label || 'M'} dengan desain, garis potong, dan arah serat. Cetak 100% tanpa "fit to page".` }),
@@ -747,9 +749,9 @@ $('#btnExport').onclick = () => {
   const m = modal('Export', body, { wide: true });
   bPat.onclick = async () => {
     m.close();
-    const size = +pSize.value, jpg = pFmt.value === 'jpg';
-    const blob = await withProgress(`Menyiapkan pattern ${size} px`, async set => { set(.3); return exportPattern({ S, adv, size, jpg, texSize: S.mode === 'advanced' ? 1024 : 560 }); });
-    download(blob, `jpl-pattern-${size}px.${jpg ? 'jpg' : 'png'}`); if (S.mode === 'advanced') invalidateBase();
+    const size = +pSize.value, layer = pLay.value, jpg = pFmt.value === 'jpg' && layer !== 'panel';
+    const blob = await withProgress(`Menyiapkan pattern ${size} px`, async set => { set(.3); return exportPattern({ L, S, adv, size, jpg, layer, texSize: S.mode === 'advanced' ? 1024 : 560 }); });
+    download(blob, `jpl-${layer === 'all' ? 'pattern' : layer}-${size}px.${jpg ? 'jpg' : 'png'}`); if (S.mode === 'advanced') invalidateBase();
   };
   bSew.onclick = async () => {
     m.close();

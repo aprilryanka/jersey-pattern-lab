@@ -47,6 +47,29 @@ export async function loadGarment(url) {
   return { scene: gltf.scene, meshes: cloth, trims, uv, tris: Math.round(tris) };
 }
 
+/** Lebar kelim yang terlipat ke dalam (mm) di bawah tiap panel: garis lipat = titik terendah mesh di dekat hem. Disimpan di p.fold. */
+export function measureFold(g, panels) {
+  const v = new THREE.Vector3(), B = 4, N = 16;
+  g.scene.updateMatrixWorld(true);
+  const S = panels.map(p => Array.from({ length: N }, () => [0, 0]));
+  for (const m of g.meshes) {
+    const uv = m.geometry.attributes.uv, pos = m.geometry.attributes.position;
+    for (let i = 0; i < uv.count; i++) {
+      const x = g.uv.uMin + uv.getX(i) * g.uv.Wmm, y = g.uv.vTop - uv.getY(i) * g.uv.Hmm;
+      panels.forEach((p, n) => {
+        const d = Math.floor((y - p.bb.minY) / B + .5);
+        if (d < 0 || d >= N || Math.abs(x - (p.bb.minX + p.bb.maxX) / 2) > p.w * .25) return;
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); S[n][d][0] += v.y; S[n][d][1]++;
+      });
+    }
+  }
+  panels.forEach((p, n) => {
+    const h = S[n].map((s, d) => [d * B, s[0] / s[1]]).filter(q => q[1] === q[1]);
+    const low = h.reduce((a, q) => q[1] < a[1] ? q : a, h[0] || [0, 0]);
+    p.fold = !p.rib && p.h > 120 && low[0] >= 10 && h[0][0] < low[0] ? low[0] : 0;
+  });
+}
+
 function makeKnitNormal() {
   const N = 128, per = 16, c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d'), img = x.createImageData(N, N), h = new Float32Array(N * N), rr = mulberry32(5);

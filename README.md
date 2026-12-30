@@ -66,3 +66,9 @@ Basic, Tie-dye, Strip, dan Fauna memakai satu mesin gambar (`drawBasic` di `src/
 Daftar kategori, motif, dan palet ada di `CATEGORIES` (`basic.js`). Motif Strip (29, termasuk `stripex.js`), Vintage (13, `vintage.js`), Acid (6, `acid.js`, gradient cair bergrain), dan Fauna (17, 6 di antaranya tekstur per-piksel di `faunax.js`) ada di `src/studio/motifs.js`; Tie-dye (7) ada di `src/studio/dye.js` (field pewarna per piksel,
 di-cache sebagai tile seamless 640 px; ganti warna tidak menghitung ulang). Menambah motif: tambahkan `[id, label]` di daftar style, palet di daftar palet, lalu satu `case` di fungsi gambar kategorinya
 (id berawalan `td_`, `st_`, `fa_`). Tambahkan terjemahan EN label baru di `src/lib/i18n.js`.
+
+## Layer panel (Studio, tab Panel)
+
+`src/studio/panels.js` menggambar side panel, panel lengan, cuff, dan lis cubit sebagai layer grafis di atas pattern (sebelum teks/logo). Pola jahit dan GLB tidak berubah.
+Bentuk ditulis dalam koordinat garmen (u: 0 tengah → 1 jahitan sisi, v: 0 bahu → 1 ketiak → 2 hem) yang dihitung dari poligon panel, jadi berlaku untuk semua model.
+Menambah bentuk: tambahkan satu entri di `SIDE`, `SLEEVE`, atau `CUFF`, lalu terjemahan labelnya di `i18n.js`. Kanvas pattern bawaan 60 × 80 cm (`CANVAS` di `atlas.js`).
